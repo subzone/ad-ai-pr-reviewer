@@ -50,6 +50,7 @@ const vertex_sdk_1 = __importDefault(require("@anthropic-ai/vertex-sdk"));
 const openai_1 = __importStar(require("openai"));
 const utils_1 = require("./utils");
 const tools_1 = require("./tools");
+const verdict_1 = require("./verdict");
 // ── Azure Smart Adapter ────────────────────────────────────────────────────────
 /** Returns true if the model is an Azure OpenAI model (GPT / O-series). */
 function isOpenAiModel(model) {
@@ -532,7 +533,14 @@ async function reviewStandard(client, options) {
         logReasoning(reasoning, 'Standard Review');
     }
     logUsage(usage, 'Standard Review');
-    const result = buildResult(extractText(message), options.diff);
+    const text = extractText(message);
+    const assessment = (0, verdict_1.assessText)(text, parseCategories(text), message.stop_reason === 'max_tokens');
+    const coverage = {
+        failed: assessment.confirmed ? [] : ['whole diff'],
+        notReviewed: [],
+        partial: diff === options.diff ? [] : [`diff after line ${maxLines}`],
+    };
+    const result = buildResult((0, verdict_1.stripVerdict)(text), assessment, coverage, options.diff);
     result.reasoning = reasoning;
     result.usage = usage;
     return result;
@@ -574,6 +582,13 @@ async function reviewPerFile(client, options) {
     const fileFindings = [];
     const allReasoning = [];
     const allStructuredFindings = [];
+    const perFileLimit = Math.floor((options.maxDiffLines ?? DEFAULT_MAX_DIFF_LINES) / 3);
+    const coverage = {
+        failed: [],
+        // Lock files, binaries and generated files are skipped on purpose and not reported
+        notReviewed: skipped.filter(({ reason }) => /limit|too large/.test(reason)).map(({ file }) => file),
+        partial: selected.filter(({ diff }) => diff.split('\n').length > perFileLimit).map(({ file }) => file),
+    };
     let totalUsage = {
         inputTokens: 0,
         outputTokens: 0,
@@ -608,13 +623,14 @@ async function reviewPerFile(client, options) {
                 return await reviewFileWithSkills(client, options, analysis);
             }
             else {
-                const { findings, structuredFindings, reasoning, usage } = await reviewSingleFile(client, options, analysis.file, analysis.diff);
+                const { findings, structuredFindings, reasoning, usage, failed } = await reviewSingleFile(client, options, analysis.file, analysis.diff);
                 return {
                     file: analysis.file,
                     findings,
                     structuredFindings,
                     reasoning,
                     usage,
+                    failed,
                     skillResults: [],
                 };
             }
@@ -622,6 +638,8 @@ async function reviewPerFile(client, options) {
         // Aggregate batch results
         for (const result of batchResults) {
             fileFindings.push({ file: result.file, findings: result.findings });
+            if (result.failed)
+                coverage.failed.push(result.file);
             if (result.structuredFindings && result.structuredFindings.length > 0) {
                 allStructuredFindings.push(...result.structuredFindings);
             }
@@ -640,7 +658,7 @@ async function reviewPerFile(client, options) {
                     totalUsage.cacheCreationTokens = (totalUsage.cacheCreationTokens || 0) + result.usage.cacheCreationTokens;
                 }
             }
-            console.log(`  ✓ reviewed: ${result.file}`);
+            console.log(result.failed ? `##[warning]Review of ${result.file} failed or was cut off` : `  ✓ reviewed: ${result.file}`);
         }
     }
     const { fullComment, reasoning: synthReasoning, usage: synthUsage } = await synthesizeFindings(client, options, fileFindings, skipped.length);
@@ -662,7 +680,8 @@ async function reviewPerFile(client, options) {
     }
     // Log total usage for per-file review
     logUsage(totalUsage, 'Per-File Review (Total)');
-    const result = buildResult(fullComment, options.diff);
+    const assessment = (0, verdict_1.assessFindings)(allStructuredFindings, coverage.failed.length);
+    const result = buildResult(fullComment, assessment, coverage, options.diff);
     result.reasoning = allReasoning;
     result.usage = totalUsage;
     result.structuredFindings = allStructuredFindings;
@@ -934,6 +953,7 @@ Analyze the above diff and return valid JSON following the schema.`;
     const markdown = structuredToMarkdown(structured, file);
     return {
         findings: markdown,
+        failed: structured.failed ?? false,
         structuredFindings: structured.findings,
         reasoning: allReasoning,
         usage: totalUsage,
@@ -956,6 +976,7 @@ async function reviewFileWithSkills(client, options, fileAnalysis) {
             structuredFindings: result.structuredFindings,
             reasoning: result.reasoning,
             usage: result.usage,
+            failed: result.failed,
             skillResults: [],
         };
     }
@@ -971,7 +992,7 @@ async function reviewFileWithSkills(client, options, fileAnalysis) {
     // Merge results
     const merged = mergeSkillResults(skillResults);
     // Convert to markdown
-    const markdown = formatSkillFindings(merged, file);
+    const markdown = formatSkillFindings(merged, file, skillResults.some((r) => r.failed));
     // Aggregate token usage
     const totalUsage = {
         inputTokens: 0,
@@ -1007,15 +1028,18 @@ async function reviewFileWithSkills(client, options, fileAnalysis) {
         structuredFindings: merged.allFindings,
         reasoning: allReasoning,
         usage: totalUsage,
+        failed: skillResults.some((r) => r.failed),
         skillResults,
     };
 }
 /**
  * Format skill findings into markdown
  */
-function formatSkillFindings(merged, file) {
+function formatSkillFindings(merged, file, failed) {
     const lines = [];
     if (merged.allFindings.length === 0) {
+        if (failed)
+            return `### \`${file}\`\n\n⚠️ The review of this file failed. Check it by hand.\n`;
         return `### \`${file}\`\n\n✅ No issues found by skills.\n`;
     }
     lines.push(`### \`${file}\`\n`);
@@ -1076,10 +1100,7 @@ Your job:
 5. Only list real, concrete issues as bullet points. Omit any category that has nothing to report — do not write "No issues found" bullets.
 
 Use markdown. Be direct. Do not repeat per-file findings verbatim — synthesize them.
-
-End your response with this exact block (choose one verdict, count only real issues):
-**Review Verdict:** LGTM | Needs Work | Critical Issues
-**Issues Found:** [number]`;
+Do not state a verdict or an issue count. Both are calculated from the findings and added to the comment.`;
     const user = [
         `## PR: ${options.prTitle}`,
         options.prDescription ? `**Description:** ${options.prDescription}` : '',
@@ -1112,7 +1133,7 @@ End your response with this exact block (choose one verdict, count only real iss
     if (reasoning.length > 0) {
         logReasoning(reasoning, 'Synthesis');
     }
-    const synthesis = extractText(message);
+    const synthesis = (0, verdict_1.stripVerdict)(extractText(message));
     const perFileSection = [
         '',
         '---',
@@ -1343,7 +1364,9 @@ Guidelines:
 - Group feedback by category (e.g., Bugs, Security, Performance, Style).
 - If the change is small or looks good, say so briefly — don't pad feedback.
 - Use markdown formatting in your response.
-- Only list real, concrete issues as bullet points. If a category has nothing to report, omit it entirely — do not write "No issues found" bullets.
+- Only list real, concrete issues as bullet points, and start each one with its severity: [critical], [high], [medium] or [low].
+- critical: security holes, data loss, crashes. high: bugs that affect users. medium: performance or error handling. low: code quality.
+- If a category has nothing to report, omit it entirely — do not write "No issues found" bullets.
 
 End your response with this exact block (choose one verdict, count only real issues):
 **Review Verdict:** LGTM | Needs Work | Critical Issues
@@ -1382,21 +1405,15 @@ function extractText(message) {
     console.warn('⚠️  No text content found in AI response — using empty fallback');
     return '';
 }
-function buildResult(reviewText, diff) {
-    const summary = extractSummaryLine(reviewText);
-    const categories = parseCategories(reviewText);
-    const verdict = determineVerdict(categories, reviewText);
-    // Prefer the explicit count the AI was asked to emit; fall back to category sum
-    const issueCountMatch = reviewText.match(/\*\*Issues Found:\*\*\s*(\d+)/i);
-    const totalIssues = issueCountMatch
-        ? parseInt(issueCountMatch[1], 10)
-        : categories.reduce((sum, c) => sum + c.count, 0);
+function buildResult(reviewText, assessment, coverage, diff) {
+    const { verdict, totalIssues, categories } = assessment;
     const result = {
-        summary,
-        fullComment: reviewText,
+        summary: extractSummaryLine(reviewText),
+        fullComment: `${(0, verdict_1.formatVerdict)(assessment, coverage)}\n\n${reviewText}`,
         categories,
         verdict,
-        totalIssues
+        totalIssues,
+        complete: (0, verdict_1.isComplete)(coverage),
     };
     // Add validation if diff is provided
     if (diff) {
@@ -1455,38 +1472,6 @@ function parseCategories(review) {
         categories.push({ name: currentCategory, count });
     }
     return categories;
-}
-function determineVerdict(categories, review) {
-    // Parse the explicit verdict line the prompt requests — most reliable signal
-    const verdictMatch = review.match(/\*\*Review Verdict:\*\*\s*(.+)/i);
-    if (verdictMatch) {
-        const v = verdictMatch[1].trim().toLowerCase();
-        if (v.includes('critical'))
-            return 'critical';
-        if (v.includes('needs work') || v.includes('needs-work'))
-            return 'needs-work';
-        if (v.includes('lgtm'))
-            return 'lgtm';
-    }
-    // Fallback heuristics — only trigger on affirmative critical signals, not
-    // negative mentions ("no critical issues", "there are no breaking changes")
-    for (const line of review.split('\n')) {
-        const lower = line.toLowerCase();
-        if (/\b(no|not|without|none|zero)\b/.test(lower))
-            continue;
-        if (/critical|security vulnerability|breaking change|must fix|high.?risk/.test(lower)) {
-            return 'critical';
-        }
-    }
-    const securityCat = categories.find(c => /security/i.test(c.name));
-    const bugsCat = categories.find(c => /bug|error|issue|fix/i.test(c.name));
-    if ((securityCat && securityCat.count > 0) || (bugsCat && bugsCat.count > 0))
-        return 'needs-work';
-    const lgtmSignals = /looks good|lgtm|no issues|well.?written|clean implementation|no significant/i;
-    if (lgtmSignals.test(review))
-        return 'lgtm';
-    const totalIssues = categories.reduce((sum, c) => sum + c.count, 0);
-    return totalIssues === 0 ? 'lgtm' : 'needs-work';
 }
 // ── Anti-hallucination validation ─────────────────────────────────────────────
 /**
@@ -1684,16 +1669,8 @@ function logUsage(usage, context) {
  */
 function parseStructuredResponse(responseText, file) {
     try {
-        // Try to extract JSON from response (may be wrapped in markdown code blocks)
-        let jsonText = responseText.trim();
-        // Remove markdown code fences if present
-        if (jsonText.startsWith('```json')) {
-            jsonText = jsonText.replace(/^```json\s*\n/, '').replace(/\n```\s*$/, '');
-        }
-        else if (jsonText.startsWith('```')) {
-            jsonText = jsonText.replace(/^```\s*\n/, '').replace(/\n```\s*$/, '');
-        }
-        const parsed = JSON.parse(jsonText);
+        const { json, cutOff } = extractJson(responseText);
+        const parsed = JSON.parse(json);
         // Validate structure
         if (!parsed.findings || !Array.isArray(parsed.findings)) {
             console.warn(`⚠️  Invalid JSON structure for ${file}, using fallback`);
@@ -1701,7 +1678,7 @@ function parseStructuredResponse(responseText, file) {
         }
         // Ensure all findings have required fields
         const findings = parsed.findings.map((f) => ({
-            severity: f.severity || 'info',
+            severity: (0, verdict_1.toSeverity)(f.severity),
             category: f.category || 'style',
             title: f.title || 'Issue',
             description: f.description || '',
@@ -1716,6 +1693,7 @@ function parseStructuredResponse(responseText, file) {
             return acc;
         }, {});
         return {
+            failed: cutOff,
             summary: parsed.summary || 'Review complete',
             findings,
             reasoning: parsed.reasoning || [],
@@ -1734,12 +1712,29 @@ function parseStructuredResponse(responseText, file) {
         return createFallbackStructure(responseText, file);
     }
 }
+/** Find the JSON object in a reply, repairing one that was cut off by the token limit. */
+function extractJson(text) {
+    const start = text.indexOf('{');
+    if (start === -1)
+        return { json: text, cutOff: false };
+    const whole = text.slice(start, text.lastIndexOf('}') + 1);
+    try {
+        JSON.parse(whole);
+        return { json: whole, cutOff: false };
+    }
+    catch {
+        const { recoverTruncatedFindingsJson } = require('./skills');
+        const repaired = recoverTruncatedFindingsJson(text.slice(start));
+        return repaired ? { json: repaired, cutOff: true } : { json: whole, cutOff: false };
+    }
+}
 /**
  * Create fallback structure when JSON parsing fails
  */
 function createFallbackStructure(text, file) {
     return {
-        summary: 'Review completed (fallback mode)',
+        failed: true,
+        summary: 'Review could not be read',
         findings: [],
         reasoning: [{
                 phase: 'Fallback',
@@ -1761,6 +1756,8 @@ function createFallbackStructure(text, file) {
  */
 function structuredToMarkdown(structured, file) {
     if (structured.findings.length === 0) {
+        if (structured.failed)
+            return '⚠️ The review of this file failed. Check it by hand.';
         return 'No issues.';
     }
     const lines = [];

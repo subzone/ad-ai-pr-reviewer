@@ -549,7 +549,7 @@ steps:
 
 ### Can I make this a required check before merge?
 
-You can require the pipeline to run. We advise against requiring a good verdict: `ReviewVerdict` is read from the AI's summary text, and the AI can be wrong or influenced by the content of a pull request.
+Yes. You can also fail the run on a bad result: see [how the verdict works](./USER_GUIDE.md#how-the-verdict-works). The AI can miss a problem, grade it wrong, or be influenced by the content of a pull request, so keep a person as the approver.
 
 On Azure Repos, start with an *Optional* build validation policy. Make it *Required* once your team trusts the comments.
 

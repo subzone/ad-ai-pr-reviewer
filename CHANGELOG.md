@@ -8,6 +8,8 @@ This project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Changed
+- `ReviewVerdict` and `ReviewTotalIssues` are calculated from the findings. Before, the AI's summary could say `lgtm` despite a high-severity finding. **If a pipeline step depends on the verdict, expect it to be stricter**
+- The pull request comment opens with the verdict and names files that were not reviewed or read only in part
 - New website, diagrams, cost estimator and one-page brief. Documentation no longer quotes accuracy, speed or cost figures without a source
 
 ### Security
@@ -15,9 +17,11 @@ This project uses [Semantic Versioning](https://semver.org/).
 - AI file tools now refuse symlinks that leave the repository, sibling directories with a matching name prefix, and anything in `.git`
 
 ### Added
+- `ReviewComplete` output variable
 - **Azure Repos support** (`provider: azure-repos`): review, create and comment on pull requests using the pipeline's own identity, with no PAT, repository name or PR number to configure
 
 ### Fixed
+- A file counted as clean when its AI call failed or its answer could not be read. It now gives at least `needs-work`
 - `ReviewEstimatedCost` used old prices for Opus and priced dated Haiku model IDs as Sonnet
 - `createPR` lost part of branch names such as `feature/x`. The default is now `$(Build.SourceBranch)`
 - GitLab: inline comments used no commit reference, per-file mode saw one unnamed file, and diffs stopped at the first page

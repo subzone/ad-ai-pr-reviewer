@@ -22,7 +22,8 @@ sequenceDiagram
         T->>T: Drop findings that do not match the diff (specialists)
     end
     T->>A: Findings from all files
-    A-->>T: Summary and verdict
+    A-->>T: Summary
+    T->>T: Calculate the verdict from the findings
     T->>G: Summary comment
     T->>G: Comments on the changed lines
 ```

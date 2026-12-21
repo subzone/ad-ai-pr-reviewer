@@ -260,8 +260,9 @@ Set after `reviewPR` or `createPR`:
 |---|---|
 | `PrUrl` | Full URL to the PR |
 | `PrNumber` | Numeric PR ID |
-| `ReviewVerdict` | `lgtm` · `needs-work` · `critical`. Read from the AI's summary, so use it as a signal, not as your only gate |
-| `ReviewTotalIssues` | Count of issues found |
+| `ReviewVerdict` | `lgtm` · `needs-work` · `critical`. See [how the verdict works](#how-the-verdict-works) |
+| `ReviewComplete` | `false` if part of the pull request was not reviewed |
+| `ReviewTotalIssues` | Findings from low to critical. Informational notes are not counted |
 | `ReviewSummary` | One-line summary from Claude |
 | `ReviewHasWarnings` | `true` if validation warnings detected, `false` otherwise |
 | `ReviewWarningCount` | Number of validation warnings (anti-hallucination checks) |
@@ -290,6 +291,33 @@ Set after `reviewPR` or `createPR`:
     # Optional: Track costs across PRs
     echo "Total review cost for this PR: \$$(ReviewEstimatedCost)"
 ```
+
+---
+
+### How the verdict works
+
+| Findings | `ReviewVerdict` |
+|---|---|
+| Any critical | `critical` |
+| Any high or medium | `needs-work` |
+| Only low, informational, or none | `lgtm` |
+
+A file whose review failed, or whose answer was cut off, never counts as clean: the verdict is at least `needs-work`, and the comment names the file.
+
+Files over `aiMaxFiles`, files that are too large, and files read only in part are named in the comment and set `ReviewComplete` to `false`. They do not change the verdict, which covers only what was read. Lock files, binaries and generated files are left out on purpose and are not reported.
+
+In standard mode the AI writes prose, so the verdict is the worse of the severity marked on each issue and the verdict the AI states. Per-file mode is more reliable.
+
+To stop a merge on serious findings, add this step and make the build validation policy *Required*:
+
+```yaml
+- script: |
+    echo "Verdict: $(ReviewVerdict), complete: $(ReviewComplete)"
+    if [ "$(ReviewVerdict)" = "critical" ]; then exit 1; fi
+  displayName: Stop on critical findings
+```
+
+Start with an *Optional* policy, and keep a person as the approver. The AI can miss a problem, grade it wrong, or be influenced by the content of a pull request.
 
 ---
 

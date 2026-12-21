@@ -552,6 +552,7 @@ async function executeSkill(skill, file, diff, client, options) {
             skillId: skill.id,
             skillName: skill.name,
             findings: validated.accepted,
+            failed: parsed.failed,
             reasoning: parsed.reasoning,
             tokenUsage,
             executionTime,
@@ -571,6 +572,7 @@ async function executeSkill(skill, file, diff, client, options) {
             skillId: skill.id,
             skillName: skill.name,
             findings: [],
+            failed: true,
             executionTime: Date.now() - startTime,
             qualityMetrics: {
                 totalFindings: 0,
@@ -687,7 +689,7 @@ function parseSkillResponse(text, file, skill) {
     const jsonString = extractJsonObject(text);
     if (!jsonString) {
         console.warn(`Skill ${skill.name} returned non-JSON response`);
-        return { findings: [] };
+        return { findings: [], failed: true };
     }
     const mapFindings = (parsed) => {
         const findings = parsed.findings.map((f) => ({
@@ -723,7 +725,7 @@ function parseSkillResponse(text, file, skill) {
         if (recoveredResult.result) {
             const result = mapFindings(recoveredResult.result);
             console.warn(`Skill ${skill.name} response was truncated — recovered ${result.findings.length} finding(s)`);
-            return result;
+            return { ...result, failed: true };
         }
     }
     // Log parse failure with error details for debugging
@@ -734,7 +736,7 @@ function parseSkillResponse(text, file, skill) {
     else {
         console.warn(`Failed to parse skill ${skill.name} response: schema validation failed`);
     }
-    return { findings: [] };
+    return { findings: [], failed: true };
 }
 /**
  * Returns true if every non-empty line in a diffLines citation is a comment

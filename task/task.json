@@ -387,7 +387,11 @@
     },
     {
       "name": "ReviewVerdict",
-      "description": "AI review verdict: lgtm, needs-work, or critical."
+      "description": "lgtm, needs-work or critical, calculated from the severity of the findings."
+    },
+    {
+      "name": "ReviewComplete",
+      "description": "false when part of the pull request was not reviewed."
     },
     {
       "name": "ReviewTotalIssues",

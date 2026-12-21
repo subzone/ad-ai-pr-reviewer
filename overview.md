@@ -423,7 +423,8 @@ After `reviewPR` or `createPR`, downstream steps can read:
 |---|---|
 | `PrUrl` | Full URL to the PR |
 | `PrNumber` | Numeric PR ID |
-| `ReviewVerdict` | `lgtm` · `needs-work` · `critical` |
+| `ReviewVerdict` | `lgtm` · `needs-work` · `critical`, calculated from the findings |
+| `ReviewComplete` | `false` if part of the pull request was not reviewed |
 | `ReviewTotalIssues` | Number of issues found |
 | `ReviewSummary` | One-line summary from Claude |
 

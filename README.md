@@ -81,7 +81,7 @@ Estimate for one review of 5 files and 300 changed lines, in US dollars. It assu
 ## What to know before you rely on it
 
 - It can miss problems and it can be wrong. Keep a person as the approver.
-- `ReviewVerdict` is read from the AI's summary text. Use it as a signal, not as your only merge gate.
+- `ReviewVerdict` is calculated from the findings, but the AI can still miss a problem or grade it wrong. Don't use it as your only merge gate. See [how the verdict works](docs/USER_GUIDE.md#how-the-verdict-works).
 - By default it reviews up to 10 files. It reads 500 diff lines in standard mode, or about 166 per file in per-file mode. Raise `aiMaxFiles` and `aiMaxDiffLines` for larger pull requests.
 - With `aiEnableTools` on, the AI can read files in the checkout and sends what it reads to your AI provider. Leave it off for outside contributors. See [SECURITY.md](SECURITY.md).
 
@@ -138,7 +138,7 @@ Estimate for one review of 5 files and 300 changed lines, in US dollars. It assu
 
 ## Output variables
 
-`PrUrl`, `PrNumber`, `ReviewVerdict` (`lgtm`, `needs-work`, `critical`), `ReviewTotalIssues`, `ReviewSummary`, `ReviewEstimatedCost` and token counts. Full list: [user guide](docs/USER_GUIDE.md#output-variables).
+`PrUrl`, `PrNumber`, `ReviewVerdict` (`lgtm`, `needs-work`, `critical`), `ReviewComplete`, `ReviewTotalIssues`, `ReviewSummary`, `ReviewEstimatedCost` and token counts. Full list: [user guide](docs/USER_GUIDE.md#output-variables).
 
 ## Documentation
 

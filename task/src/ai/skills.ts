@@ -63,6 +63,7 @@ export interface SkillReviewResult {
   skillId: string;
   skillName: string;
   findings: SkillFinding[];
+  failed?: boolean;  // the call failed or its answer could not be read in full
   reasoning?: string[];
   tokenUsage?: {
     inputTokens: number;
@@ -707,6 +708,7 @@ export async function executeSkill(
       skillId: skill.id,
       skillName: skill.name,
       findings: validated.accepted,
+      failed: parsed.failed,
       reasoning: parsed.reasoning,
       tokenUsage,
       executionTime,
@@ -726,6 +728,7 @@ export async function executeSkill(
       skillId: skill.id,
       skillName: skill.name,
       findings: [],
+      failed: true,
       executionTime: Date.now() - startTime,
       qualityMetrics: {
         totalFindings: 0,
@@ -874,11 +877,12 @@ function extractJsonObject(text: string): string | null {
 export function parseSkillResponse(text: string, file: string, skill: ReviewSkill): {
   findings: SkillFinding[];
   reasoning?: string[];
+  failed?: boolean;
 } {
   const jsonString = extractJsonObject(text);
   if (!jsonString) {
     console.warn(`Skill ${skill.name} returned non-JSON response`);
-    return { findings: [] };
+    return { findings: [], failed: true };
   }
 
   const mapFindings = (parsed: ParsedSkillResponse): { findings: SkillFinding[]; reasoning?: string[] } => {
@@ -917,7 +921,7 @@ export function parseSkillResponse(text: string, file: string, skill: ReviewSkil
     if (recoveredResult.result) {
       const result = mapFindings(recoveredResult.result);
       console.warn(`Skill ${skill.name} response was truncated — recovered ${result.findings.length} finding(s)`);
-      return result;
+      return { ...result, failed: true };
     }
   }
 
@@ -928,7 +932,7 @@ export function parseSkillResponse(text: string, file: string, skill: ReviewSkil
   } else {
     console.warn(`Failed to parse skill ${skill.name} response: schema validation failed`);
   }
-  return { findings: [] };
+  return { findings: [], failed: true };
 }
 
 /**

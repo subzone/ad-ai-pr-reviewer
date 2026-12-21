@@ -158,7 +158,7 @@
   <h2>What your team will ask</h2>
   <div class="qa">
     <details open><summary>Does it replace human review?</summary><p>No. It catches some problems before a colleague looks, and it can miss problems or be wrong. Keep a person as the approver.</p></details>
-    <details><summary>Can we block merges on its verdict?</summary><p>We advise against it today. The verdict is read from the AI’s summary text, so treat it as a signal. Start with an optional policy.</p></details>
+    <details><summary>Can we block merges on its verdict?</summary><p>You can, but start with an optional policy. The verdict is calculated from the severity of the findings, and a file the AI failed to review never counts as clean. The AI can still miss a problem or grade it wrong, so a person should approve every merge.</p></details>
     <details><summary>Can a malicious pull request trick it?</summary><p>Text in a pull request can influence any AI reviewer, so its verdict is not a security control. File access is off by default. When it is on, the AI can only read and search the checkout: it cannot run commands, and its path to files outside the repository is blocked. Leave it off for outside contributors.</p></details>
     <details><summary>Does the AI provider train on our code?</summary><p>That depends on your agreement with the provider. If you need the request to stay in your own cloud account, use Bedrock, Vertex AI or Azure AI Foundry.</p></details>
     <details><summary>What access does it need?</summary><p>On Azure Repos: the pipeline’s own identity, with permission to read the repository and contribute to pull requests. No personal access token. Other git hosts need a token stored as a secret variable.</p></details>

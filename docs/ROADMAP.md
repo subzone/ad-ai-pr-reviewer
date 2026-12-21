@@ -2,10 +2,6 @@
 
 These are plans, not promises. [Open an issue](https://github.com/subzone/ad-ai-pr-reviewer/issues) to say what you need.
 
-## Next: a verdict you can rely on
-
-Today `ReviewVerdict` is read from the AI's summary text. It should be computed from the findings, so one high-severity finding can never end in `lgtm`.
-
 ## Being explored: fixes as pull requests
 
 A confirmed finding becomes a small pull request that your team reviews like any other.

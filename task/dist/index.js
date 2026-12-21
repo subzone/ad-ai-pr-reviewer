@@ -307,6 +307,7 @@ async function runAiReview(params) {
     }
     tl.setVariable('ReviewSummary', result.summary);
     tl.setVariable('ReviewVerdict', result.verdict);
+    tl.setVariable('ReviewComplete', String(result.complete));
     tl.setVariable('ReviewTotalIssues', String(result.totalIssues));
     for (const cat of result.categories) {
         const key = `Review_${cat.name.replace(/[^a-zA-Z0-9]/g, '_')}`;
