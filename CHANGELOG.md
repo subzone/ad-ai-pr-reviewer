@@ -7,6 +7,8 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-21
+
 ### Changed
 - `ReviewVerdict` and `ReviewTotalIssues` are calculated from the findings. Before, the AI's summary could say `lgtm` despite a high-severity finding. **If a pipeline step depends on the verdict, expect it to be stricter**
 - The pull request comment opens with the verdict and names files that were not reviewed or read only in part
