@@ -69,6 +69,8 @@ steps:
     aiModel: claude-sonnet-4-6
 ```
 
+**Check your first run:** Microsoft documents `System.PullRequest.PullRequestNumber` for GitHub. If the log says the number is not set, pass it as a pipeline parameter instead.
+
 **Important:** The `accessToken` format is `username:app_password` (colon-separated)
 
 ---
@@ -104,12 +106,14 @@ In the variable group, add:
 
 ### Step 3: Use in Pipeline
 
+> **Starting the pipeline:** Azure Pipelines cannot start a YAML pipeline from a Bitbucket Server pull request. Keep this file in a repository that Azure Pipelines can build, such as Azure Repos, and run it with the number, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline).
+
 ```yaml
 trigger: none
 
-pr:
-  branches:
-    include: [main]
+parameters:
+- name: prNumber
+  type: number
 
 variables:
 - group: bitbucket-server-secrets
@@ -125,7 +129,7 @@ steps:
     accessToken: $(BITBUCKET_TOKEN)
     serverUrl: $(BITBUCKET_SERVER_URL)
     repository: MYPROJECT/myrepo
-    prNumber: $(System.PullRequest.PullRequestNumber)
+    prNumber: ${{ parameters.prNumber }}
     enableAiReview: true
     aiApiKey: $(ANTHROPIC_API_KEY)
     aiModel: claude-sonnet-4-6

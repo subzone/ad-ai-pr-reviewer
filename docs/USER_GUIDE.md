@@ -1,5 +1,9 @@
 # User Guide
 
+New here? Start with [Azure Repos setup](./SETUP_AZURE_REPOS.md) or the [pipeline builder](https://subzone.github.io/ad-ai-pr-reviewer/#setup), which writes the file for you.
+
+![Five steps from opening a pull request to comments landing on it](../images/diagrams/review-run.png)
+
 ## Actions
 
 The task has three `action` values:
@@ -14,7 +18,29 @@ The task has three `action` values:
 
 ## reviewPR — Review an open PR
 
-Runs on every pull request targeting `main`. Uses the ADO-provided PR number automatically.
+**Azure Repos** needs no token, repository name or pull request number. Start it with a [Build validation policy](./SETUP_AZURE_REPOS.md):
+
+```yaml
+trigger: none
+
+variables:
+- group: ai-reviewer-secrets
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: AiPrReviewer@1
+  inputs:
+    action: reviewPR
+    provider: azure-repos
+    enableAiReview: true
+    aiReviewMode: per-file
+    aiApiKey: $(ANTHROPIC_API_KEY)
+    aiModel: claude-sonnet-4-6
+```
+
+**GitHub** starts from the `pr:` trigger:
 
 ```yaml
 trigger: none
@@ -33,7 +59,7 @@ steps:
 - task: AiPrReviewer@1
   inputs:
     action: reviewPR
-    provider: github            # github | gitlab | bitbucket | bitbucket-server
+    provider: github
     accessToken: $(GITHUB_PAT)
     repository: myorg/myrepo
     prNumber: $(System.PullRequest.PullRequestNumber)
@@ -42,7 +68,7 @@ steps:
     aiModel: claude-sonnet-4-6
 ```
 
-**Manual trigger** (run against a specific PR number on demand):
+**GitLab and Bitbucket Server** cannot start a YAML pipeline in Azure Pipelines from a pull request. Pass the number yourself, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline). This also works for any other host:
 
 ```yaml
 trigger: none
@@ -97,7 +123,7 @@ steps:
     aiApiKey: $(ANTHROPIC_API_KEY)
     aiModel: claude-sonnet-4-6
     aiEnableReasoning: true           # Show AI's thought process in logs
-    aiEnableInlineComments: true      # Post findings as inline code comments with suggestions
+    aiReviewMode: per-file            # Needed for comments on changed lines
     aiReviewContext: |
       Focus on security and performance.
       This repo handles sensitive user data.
@@ -148,7 +174,7 @@ steps:
     provider: github
     accessToken: $(GITHUB_PAT)
     repository: myorg/myrepo
-    sourceBranch: $(Build.SourceBranchName)
+    sourceBranch: $(Build.SourceBranch)
     targetBranch: main
     prTitle: "$(Build.SourceBranchName)"
     enableAiReview: true
@@ -192,12 +218,12 @@ Comments are tagged automatically: `💬 AI PR Comment | Posted by AI PR Reviewe
 | Input | Actions | Default | Description |
 |---|---|---|---|
 | `action` | all | — | `reviewPR` · `createPR` · `commentPR` |
-| `provider` | all | — | `github` · `gitlab` · `bitbucket` · `bitbucket-server` |
-| `accessToken` | all | — | PAT / App Password for your git host |
-| `repository` | all | — | `owner/repo` (GitHub/GitLab) or `PROJECT/repo` (Bitbucket) |
+| `provider` | all | — | `azure-repos` · `github` · `gitlab` · `bitbucket` · `bitbucket-server` |
+| `accessToken` | all | pipeline token on Azure Repos | PAT / App Password for your git host |
+| `repository` | all | current repo on Azure Repos | `owner/repo` (GitHub/GitLab), `PROJECT/repo` (Bitbucket) or `project/repo` (Azure Repos) |
 | `serverUrl` | all | — | Self-hosted URL, e.g. `https://gitlab.mycompany.com` |
-| `prNumber` | review, comment | — | PR/MR number |
-| `sourceBranch` | createPR | — | Feature branch to open PR from |
+| `prNumber` | review, comment | current PR on Azure Repos | PR/MR number |
+| `sourceBranch` | createPR | `$(Build.SourceBranch)` | Feature branch to open PR from |
 | `targetBranch` | createPR | `main` | Branch to merge into |
 | `prTitle` | createPR | `[branch]: automated PR` | PR title |
 | `prDescription` | createPR | — | PR body (markdown supported) |
@@ -209,18 +235,18 @@ Comments are tagged automatically: `💬 AI PR Comment | Posted by AI PR Reviewe
 | `aiBaseUrl` | createPR, reviewPR | — | Base URL for `azure`, `azure-openai`, or `litellm` |
 | `aiModel` | createPR, reviewPR | `claude-sonnet-4-6` | Model name or deployment name |
 | `aiReviewContext` | createPR, reviewPR | — | Extra instructions for the AI reviewer |
-| `aiMaxDiffLines` | createPR, reviewPR | `500` | Truncate diff at this many lines |
+| `aiMaxDiffLines` | createPR, reviewPR | `500` | Diff lines the AI reads. In `per-file` mode each file gets a third of this |
 | `aiReviewMode` | createPR, reviewPR | `standard` | `standard` (whole diff) or `per-file` (file-by-file) |
 | `aiMaxFiles` | createPR, reviewPR | `10` | Max files reviewed in `per-file` mode |
 | `aiEnableReasoning` | createPR, reviewPR | `false` | Enable extended thinking (Claude and compatible models only) |
 | `aiEnableTools` | createPR, reviewPR | `false` | Enable tool use for the AI reviewer |
 | `aiEnableSkills` | createPR, reviewPR | `false` | Enable specialized review skills (requires `per-file` mode) |
-| `aiSkills` | createPR, reviewPR | — | Comma-separated list of skills: `security`, `performance`, `database`, `api`, `accessibility` |
-| `aiSkillAutoDetect` | createPR, reviewPR | `false` | Auto-detect relevant skills based on file patterns |
-| `aiEnableInlineComments` | reviewPR | `true` | Post findings as inline comments on changed lines |
+| `aiSkills` | createPR, reviewPR | `security,performance` | Comma-separated list of skills: `security`, `performance`, `database`, `api`, `accessibility` |
+| `aiSkillAutoDetect` | createPR, reviewPR | `true` | Auto-detect relevant skills based on file patterns |
+| `aiEnableInlineComments` | createPR, reviewPR | `true` | Comment on changed lines (requires `per-file` mode) |
 | `awsAccessKeyId` | createPR, reviewPR | — | AWS access key ID (Bedrock; omit to use IAM role) |
 | `awsSecretAccessKey` | createPR, reviewPR | — | AWS secret access key (Bedrock; omit to use IAM role) |
-| `awsRegion` | createPR, reviewPR | — | AWS region for Bedrock (e.g. `us-east-1`) |
+| `awsRegion` | createPR, reviewPR | `us-east-1` | AWS region for Bedrock (e.g. `us-east-1`) |
 | `gcpProjectId` | createPR, reviewPR | — | GCP project ID (Vertex AI) |
 | `gcpRegion` | createPR, reviewPR | `us-east5` | GCP region for Vertex AI |
 
@@ -234,7 +260,7 @@ Set after `reviewPR` or `createPR`:
 |---|---|
 | `PrUrl` | Full URL to the PR |
 | `PrNumber` | Numeric PR ID |
-| `ReviewVerdict` | `lgtm` · `needs-work` · `critical` |
+| `ReviewVerdict` | `lgtm` · `needs-work` · `critical`. Read from the AI's summary, so use it as a signal, not as your only gate |
 | `ReviewTotalIssues` | Count of issues found |
 | `ReviewSummary` | One-line summary from Claude |
 | `ReviewHasWarnings` | `true` if validation warnings detected, `false` otherwise |
@@ -242,7 +268,7 @@ Set after `reviewPR` or `createPR`:
 | `ReviewInputTokens` | Total input tokens used |
 | `ReviewOutputTokens` | Total output tokens used |
 | `ReviewTotalTokens` | Total tokens used (input + output) |
-| `ReviewEstimatedCost` | Estimated cost in dollars (e.g., `0.0042`) |
+| `ReviewEstimatedCost` | Estimated cost in US dollars at Anthropic list prices (e.g., `0.0643`) |
 | `ReviewModel` | Model used for the review |
 | `ReviewCacheReadTokens` | Cache read tokens (if prompt caching was used) |
 | `ReviewCacheCreationTokens` | Cache creation tokens (if prompt caching was used) |
@@ -312,7 +338,7 @@ enableAiReview: true
 aiProvider: azure-openai
 aiApiKey: $(AZURE_OPENAI_API_KEY)
 aiBaseUrl: $(AZURE_OPENAI_ENDPOINT)  # https://<resource>.openai.azure.com
-aiModel: gpt-4o                      # must match your deployment name exactly
+aiModel: <deployment-name>           # must match your deployment name exactly
 ```
 
 ### AWS Bedrock
@@ -325,10 +351,10 @@ aiProvider: bedrock
 awsRegion: us-east-1
 awsAccessKeyId: $(AWS_ACCESS_KEY_ID)          # omit to use IAM role
 awsSecretAccessKey: $(AWS_SECRET_ACCESS_KEY)  # omit to use IAM role
-aiModel: anthropic.claude-3-5-sonnet-20241022-v2:0
+aiModel: global.anthropic.claude-sonnet-4-6
 ```
 
-Bedrock model ID format: `anthropic.<model>` (or `us.anthropic.<model>` for cross-region inference).
+Use an inference profile ID. The prefix decides where requests can run: `global.`, or a region group such as `eu.` or `us.`.
 
 ### Google Vertex AI
 
@@ -362,7 +388,7 @@ Get an API key from [aistudio.google.com/apikey](https://aistudio.google.com/api
 enableAiReview: true
 aiProvider: googleai
 aiApiKey: $(GOOGLE_AI_STUDIO_KEY)
-aiModel: gemini-2.0-flash   # or gemini-1.5-pro, gemini-2.5-pro-preview-03-25
+aiModel: <gemini-model-id>   # see the current list in Google AI Studio
 ```
 
 ### GitHub Models
@@ -373,22 +399,14 @@ Create a GitHub Personal Access Token with the `models:read` permission. Browse 
 enableAiReview: true
 aiProvider: githubmodels
 aiApiKey: $(GITHUB_PAT)
-aiModel: gpt-4o   # or gpt-4o-mini, Meta-Llama-3.1-405B-Instruct, etc.
+aiModel: <model-id>
 ```
 
 ---
 
 ## Model selection
 
-| Model | Speed | Cost (Anthropic) | Best for |
-|---|---|---|---|
-| `claude-haiku-4-5-20251001` | ⚡ Fast | $0.80 / 1M tokens | High volume, quick feedback |
-| `claude-sonnet-4-6` | ◎ Balanced | $3 / 1M tokens | General use (recommended) |
-| `claude-opus-4-6` | ◎ Thorough | $15 / 1M tokens | Security, complex or large PRs |
-
-**Rule of thumb:** start with Sonnet. Switch to Haiku if cost matters, Opus if review depth matters.
-
-> AWS Bedrock uses different model IDs — see the Bedrock section above. Pricing on Azure / Bedrock / Vertex may differ from Anthropic direct.
+Start with `claude-sonnet-4-6`. Use `claude-haiku-4-5-20251001` for the lowest cost and `claude-opus-4-6` for code where a missed problem is expensive. See [Choosing a model](./MODEL_COMPARISON.md) for costs and for model names on other providers.
 
 ---
 
@@ -431,23 +449,14 @@ When using `aiReviewMode: per-file`, the system intelligently selects which file
 
 ### Default Skip Patterns
 
-Files matching these patterns are automatically skipped:
-
-- **Lock files:** `package-lock.json`, `yarn.lock`, `Gemfile.lock`, `Cargo.lock`, `composer.lock`, `pnpm-lock.yaml`
-- **Minified:** `*.min.js`, `*.min.css`, `*.bundle.js`
-- **Source maps:** `*.js.map`, `*.css.map`
-- **Build artifacts:** `dist/**`, `build/**`, `out/**`, `target/**`, `.next/**`
-- **Dependencies:** `node_modules/**`, `vendor/**`, `.bundle/**`
-- **Generated docs:** `CHANGELOG.md` (auto-generated), `*.generated.*`
+- **Lock files:** `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `Gemfile.lock`, `Cargo.lock`, `go.sum`, `poetry.lock`
+- **Minified and bundled:** `*.min.js`, `*.min.css`, `*.bundle.js`, `*.chunk.js`
+- **Build output:** `dist/**`, `build/**`, `out/**`, `target/**`, `.next/**`
+- **Generated docs, editor files, images and archives**
 
 ### Default Priority Patterns
 
-Files matching these patterns get higher priority:
-
-- **Security (priority +30):** `**/auth/**`, `**/security/**`, `**/password*`, `**/crypto*`, `**/*.secrets.*`
-- **Infrastructure (priority +20):** `*.tf` (Terraform), `*.tfvars`, `docker-compose.yml`, `Dockerfile`
-- **Config (priority +15):** `*.config.*`, `*.env.*`, `.env`, `settings.py`
-- **Database (priority +15):** `**/migrations/**`, `**/schema/**`, `*.sql`
+These are reviewed first: files with `auth`, `password`, `crypto`, `security` or `permission` in the name, Terraform and CloudFormation, `Dockerfile` and `docker-compose.yml`, `*.config.js` and `*.config.ts`, and database migrations.
 
 ### Configuration
 
@@ -538,14 +547,7 @@ Tools are functions the AI can call to:
 
 ### Cost Impact
 
-Tool calling increases token usage:
-- **Per tool call:** ~500-2000 tokens depending on result size
-- **Average increase:** 15-25% total cost for typical PRs
-- **Worst case:** 50-100% increase for complex PRs with many tool calls
-
-**Example:**
-- Without tools: 50K tokens = $0.75 (Sonnet)
-- With tools (3 calls): 65K tokens = $0.98 (Sonnet)
+Each round of file access sends the conversation again with what the AI read, up to 5 rounds per file and about 5,000 characters per result. Compare `ReviewEstimatedCost` with and without it on a few of your own pull requests.
 
 ### Best Practices
 
@@ -653,270 +655,50 @@ Analyzing authentication flow changes...
 
 ## Specialized Review Skills
 
-**New in v0.3.5+**: Enable domain-specific expert reviewers for comprehensive code analysis.
-
-### Quick Start
+Specialists read each file with one concern in mind. They need per-file mode.
 
 ```yaml
-enableAiReview: true
-aiReviewMode: per-file           # Required for skills
+aiReviewMode: per-file
 aiEnableSkills: true
-aiSkills: security,performance   # Comma-separated skill IDs
-aiSkillAutoDetect: true          # Auto-add relevant skills
+aiSkills: security,performance
+aiSkillAutoDetect: true          # adds others when a file matches
 ```
 
-### Available Skills
+| Skill | Looks for |
+|---|---|
+| `security` | Injection, XSS, auth bypass, credentials |
+| `performance` | N+1 queries, slow algorithms, blocking calls |
+| `database` | Unsafe migrations, missing indexes, data integrity |
+| `api` | Breaking changes, REST design, validation |
+| `accessibility` | WCAG, ARIA, keyboard use |
 
-| Skill | Quality | Focus | Use For |
-|---|---|---|---|
-| 🔒 **security** | 92% | SQL injection, XSS, auth bypass, credentials | Auth, payments, user data |
-| ⚡ **performance** | 88% | N+1 queries, inefficient algorithms, blocking ops | DB queries, loops, real-time |
-| 🗄️ **database** | 90% | Migration safety, indexes, data integrity | Migrations, schema changes |
-| 🔌 **api** | 82% | Breaking changes, REST design, validation | Endpoints, routes, GraphQL |
-| ♿ **accessibility** | 78% | WCAG compliance, ARIA, keyboard nav | UI components, forms |
+![Number of AI calls in each mode for five changed files](../images/diagrams/review-depth.png)
 
-### How It Works
-
-1. **Parallel Execution**: 3 files processed simultaneously, all skills run in parallel per file
-2. **Auto-Detection**: Matches file patterns (`**/auth/**` → security) and content (`SELECT` → database)
-3. **Quality Filtering**: Validates citations, confidence (70-80% thresholds), removes hallucinations
-4. **Performance**: 85% faster than sequential (17s vs 150s for 10 files × 3 skills)
-
-### Configuration Examples
-
-**Security-focused (recommended for most PRs):**
-```yaml
-aiSkills: security
-aiSkillAutoDetect: true          # Add database/api/etc as needed
-```
-
-**Comprehensive (high-value PRs):**
-```yaml
-aiSkills: security,performance,database,api
-aiSkillAutoDetect: false
-```
-
-**Cost-optimized (only relevant skills):**
-```yaml
-aiSkills: ""                     # No base skills
-aiSkillAutoDetect: true          # Add only what matches
-```
-
-**Branch-conditional:**
-```yaml
-# Main branch - comprehensive
-aiEnableSkills: ${{ eq(variables['Build.SourceBranch'], 'refs/heads/main') }}
-aiSkills: ${{ if eq(variables['Build.SourceBranch'], 'refs/heads/main'), 'security,performance,database', 'security' }}
-```
-
-### Cost Impact
-
-Skills provide specialized expertise but increase token usage:
-
-| Configuration | Tokens | Cost (Sonnet) | Use Case |
-|---|---|---|---|
-| No skills | 50K | $0.75 | Simple PRs |
-| 2 skills | 125K | $1.88 | Security-critical |
-| 3 skills | 165K | $2.48 | Comprehensive |
-| 5 skills | 225K | $3.38 | Mission-critical |
-
-### Output Example
-
-```
-🎯 Skills Mode: security,performance
-   Auto-detection: enabled
-
-  Running 3 skill(s) for src/auth/login.ts: Security, API, Performance
-  [src/auth/login.ts] Skills Summary:
-    - Security: 3 findings (100% quality, 1250ms)
-    - API: 1 findings (100% quality, 980ms)
-    - Performance: 0 findings (-, 890ms)
-
-### src/auth/login.ts
-
-🔴 [security] Hardcoded Password Salt
-  Salt should be randomly generated, not hardcoded
-  ```diff
-  + const salt = "fixed-salt-123";
-  ```
-  💡 Use crypto.randomBytes(16).toString('hex')
-
-🟠 [api] Missing Error Response Standardization
-  Error format differs from other endpoints
-```
-
-### Best Practices
-
-**When to use skills:**
-- ✅ Security-sensitive code (auth, payments)
-- ✅ Database migrations
-- ✅ Public API changes
-- ✅ Performance-critical endpoints
-- ✅ User-facing UI components
-
-**When to skip skills:**
-- ❌ Documentation-only PRs
-- ❌ Draft/WIP pull requests
-- ❌ Simple bug fixes
-
-📚 **Full Documentation**: See [Specialized Review Skills Guide](./USER_GUIDE_SKILLS.md) for:
-- Detailed skill descriptions with examples
-- Quality assurance framework
-- Advanced configuration strategies
-- Troubleshooting guide
-- Cost optimization techniques
+A finding is dropped when it does not quote a line from the diff, or when the AI's own confidence is below the skill's threshold. Full guide: [Specialist reviewers](./USER_GUIDE_SKILLS.md).
 
 ---
 
 ## Inline Code Comments & Suggestions
 
-The AI posts findings as **inline comments directly on changed code lines** with actionable fix suggestions.
-
-### Overview
-
-Instead of a single wall-of-text review comment, you get:
-- 🎯 **Precise annotations** at the exact problematic line
-- 🔧 **One-click fixes** via GitHub suggestion blocks
-- 💬 **Threaded discussions** for each finding
-- 🔍 **Visual navigation** in "Files changed" view
-
-### Example
-
-**Finding from AI:**
-```json
-{
-  "severity": "high",
-  "category": "security",
-  "title": "Hardcoded credentials",
-  "file": "src/database.ts",
-  "diffLines": "+ const password = 'admin123'",
-  "suggestion": "const password = process.env.DB_PASSWORD"
-}
-```
-
-**Posted as inline comment on src/database.ts at line 42:**
-
-```markdown
-⚠️ **HIGH - SECURITY**
-
-**Hardcoded credentials**
-
-Sensitive credentials should never be stored in source code.
-
-```suggestion
-const password = process.env.DB_PASSWORD
-```
-```
-
-**Developer clicks "Commit suggestion" → Fixed instantly!** ✨
-
-### Configuration
-
-**Enabled by default:**
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    enableAiReview: true
-    aiEnableInlineComments: true  # Default
-```
-
-**Disable if you only want the summary comment:**
-```yaml
-aiEnableInlineComments: false
-```
-
-### Platform Support
-
-| Provider | Inline Comments | Code Suggestions | Notes |
-|---|---|---|---|
-| **GitHub** | ✅ | ✅ | Native ```suggestion blocks (one-click apply) |
-| **GitLab** | ✅ | ✅ | Position-based discussions |
-| **Bitbucket Cloud** | ✅ | ✅ | Inline anchors |
-| **Bitbucket Server** | ✅ | ✅ | Anchor-based comments |
-
-### How It Works
-
-1. **AI analyzes diff** and generates structured findings with:
-   - `file`: File path
-   - `diffLines`: Actual code line (e.g., `+ const x = 5`)
-   - `suggestion`: Recommended fix
-
-2. **Diff parser maps to line numbers**:
-   - Parses unified diff format (`@@ -10,5 +10,6 @@`)
-   - Tracks additions (+), deletions (-), context ( )
-   - Extracts exact line number in new file version
-
-3. **Provider posts inline comments**:
-   - GitHub: `pulls.createReview()` with comments array + `suggestion` blocks
-   - GitLab: Discussions API with position object
-   - Bitbucket: Inline comment API with line anchors
-
-### With Skills Mode
-
-When using specialized review skills, inline comments include skill metadata:
+In `per-file` mode, findings are posted on the changed lines as well as in the summary. Standard mode posts only the summary.
 
 ```yaml
-aiEnableSkills: true
-aiSkills: security,performance
-aiEnableInlineComments: true
+aiReviewMode: per-file
+aiEnableInlineComments: true   # default. Set false for the summary only
 ```
 
-**Output:**
-```markdown
-🚨 **CRITICAL - SECURITY**
+### When you get a commit button
 
-**[Security Skill] SQL Injection Vulnerability**
+A one-click suggestion appears only when the AI returns exact replacement code for a single added line. Other advice is written in the comment, because committing prose would break the file.
 
-User input concatenated into SQL query without sanitization.
+| Git host | Comment on the line | One-click suggestion |
+|---|---|---|
+| Azure Repos | Yes | Yes |
+| GitHub | Yes | Yes |
+| GitLab | Yes | Yes |
+| Bitbucket | Yes | No. The code is shown for you to copy |
 
-```suggestion
-const result = await db.query(
-  "SELECT * FROM users WHERE id = ?",
-  [req.params.id]
-);
-```
-
-**Confidence:** 95%
-```
-
-### Graceful Handling
-
-**Missing line numbers:**
-- If exact line can't be determined from diff, finding still appears in main review
-- Warning logged: `⚠️ Could not find line number for finding in auth.ts`
-- No incorrect inline comments posted
-
-**Unsupported providers:**
-- Falls back to main review comment
-- No errors thrown
-
-**Large PRs:**
-- All findings with valid line numbers get inline comments
-- Main review comment includes summary + full findings list
-
-### Best Practices
-
-✅ **Enable for:**
-- Security-critical reviews (precise vulnerability locations)
-- Performance optimization (exact inefficient patterns)
-- Code quality enforcement (specific style/best-practice violations)
-- Skills mode (expert findings from multiple domains)
-
-❌ **Consider disabling for:**
-- Draft PRs with 100+ findings (overwhelming)
-- Dependency update PRs (low signal)
-- Auto-generated code reviews
-
-### Pipeline Output
-
-```bash
-Converting 18 findings to inline comments...
-Posting 15 inline code comments...
-✅ Posted 15 inline comments with code suggestions
-
-# 3 findings skipped (line numbers not found)
-# All findings still visible in main review comment
-```
+If the quoted line cannot be found in the diff, the finding stays in the summary and the log says so.
 
 ---
 
@@ -1045,18 +827,18 @@ In per-file mode, token usage is automatically aggregated across all API calls (
 
 ## Cost estimates
 
-| Daily PRs | Model | Est. monthly cost |
-|---|---|---|
-| 20 | Haiku | ~$2 |
-| 20 | Sonnet | ~$6 |
-| 20 | Opus | ~$45 |
+| Depth | Haiku 4.5 | Sonnet 4.6 | Opus 4.6 |
+|---|---:|---:|---:|
+| Standard | $0.008 | $0.024 | $0.040 |
+| Per file | $0.021 | $0.064 | $0.107 |
+| Per file, 2 specialists | $0.039 | $0.118 | $0.196 |
 
-*Assumes avg 1000-line diffs. See [FAQ](./FAQ.md) for detailed pricing.*
+Estimate for one review of 5 files and 300 changed lines, in US dollars. It assumes about 12 tokens per changed line, 400 output tokens per AI call and [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing) in December 2026. Every push to a pull request runs a new review. Try your own numbers in the [cost estimator](https://subzone.github.io/ad-ai-pr-reviewer/#cost), and read `ReviewEstimatedCost` after a run for the figure for that review.
 
 ---
 
 ## See also
 
-- Provider setup: [GitHub](./SETUP_GITHUB.md) · [GitLab](./SETUP_GITLAB.md) · [Bitbucket](./SETUP_BITBUCKET.md) · [ADO](./SETUP_ADO.md)
+- Provider setup: [Azure Repos](./SETUP_AZURE_REPOS.md) · [GitHub](./SETUP_GITHUB.md) · [GitLab](./SETUP_GITLAB.md) · [Bitbucket](./SETUP_BITBUCKET.md) · [ADO](./SETUP_ADO.md)
 - [Troubleshooting](./TROUBLESHOOTING.md)
 - [FAQ](./FAQ.md)

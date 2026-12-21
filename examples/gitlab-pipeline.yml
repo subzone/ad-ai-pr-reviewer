@@ -1,8 +1,8 @@
 # Azure DevOps pipeline — GitLab repository integration
 #
 # SCENARIO: Your source code lives on GitLab (cloud or self-hosted).
-# This ADO pipeline runs on every merge request targeting main, posts an AI
-# review, and comments with the build result.
+# Azure Pipelines cannot start a YAML pipeline from a GitLab merge request, so
+# this pipeline takes the merge request number as a parameter.
 #
 # REQUIRED pipeline variables (mark as secret in ADO):
 #   GITLAB_PAT         — GitLab Personal Access Token with `api` scope
@@ -11,19 +11,18 @@
 # FOR SELF-HOSTED GITLAB: also set GITLAB_URL (see serverUrl input below)
 #
 # HOW TO USE:
-#   1. Copy this file into your repo at any path (e.g. .ado/pr-pipeline.yml)
-#   2. In ADO: New Pipeline → GitLab → your repo → Existing YAML file
-#      (or GitHub/other source if you mirror to ADO)
-#   3. Set the secret variables above in pipeline settings
-#   4. Open a merge request on GitLab → pipeline runs automatically
+#   1. Commit this file to a repository Azure Pipelines can build (e.g. Azure Repos)
+#   2. In Azure DevOps: New pipeline, choose that repository, Existing YAML file
+#   3. Set the secret variables above in the pipeline settings
+#   4. Run it with the merge request number, by hand or through the Runs API:
+#      https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline
 
 trigger: none
 
-pr:
-  branches:
-    include:
-      - main
-      - develop
+parameters:
+  - name: prNumber
+    displayName: Merge request number
+    type: number
 
 pool:
   vmImage: ubuntu-latest
@@ -51,7 +50,7 @@ stages:
               accessToken: $(GITLAB_PAT)
               repository: $(TARGET_REPO)
               # serverUrl: $(GITLAB_URL)       # uncomment for self-hosted GitLab
-              prNumber: $(System.PullRequest.PullRequestNumber)
+              prNumber: ${{ parameters.prNumber }}
               enableAiReview: true
               aiApiKey: $(ANTHROPIC_API_KEY)
               aiModel: $(AI_MODEL)
@@ -63,7 +62,7 @@ stages:
           # Step 2: Print the MR link
           - script: |
               echo "Reviewed MR: $(PrUrl)"
-              echo "MR number:   $(System.PullRequest.PullRequestNumber)"
+              echo "MR number:   ${{ parameters.prNumber }}"
             displayName: Print MR info
 
           # Step 3: Post build status as a comment on the MR
@@ -76,7 +75,7 @@ stages:
               accessToken: $(GITLAB_PAT)
               repository: $(TARGET_REPO)
               # serverUrl: $(GITLAB_URL)       # uncomment for self-hosted GitLab
-              prNumber: $(System.PullRequest.PullRequestNumber)
+              prNumber: ${{ parameters.prNumber }}
               commentBody: |
                 ## Build Result: $(Agent.JobStatus)
 

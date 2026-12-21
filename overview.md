@@ -1,11 +1,17 @@
 # AI PR Reviewer
 
-**AI pull request review inside your own Azure DevOps pipeline, with the AI provider you already trust.**
+**AI pull request review that runs in your own pipeline, with the AI provider you already use.**
 
-- **Runs on your agent.** No third-party review service receives your code. It goes from your pipeline to the AI provider you choose.
-- **Use your existing cloud.** Anthropic, AWS Bedrock, Google Vertex AI, Azure AI Foundry, or your own LiteLLM proxy.
-- **No per-seat price.** The extension is free and MIT-licensed. You pay your AI provider for usage.
+It comments on the lines that need attention. A person still decides what to merge.
+
+![Your pull request goes from your Azure DevOps to the AI provider you choose, with no review vendor in between](images/diagrams/data-path.png)
+
+- **No review vendor in the middle.** The task runs on your build agent and calls your AI provider directly.
+- **Use the cloud you have.** Anthropic, AWS Bedrock, Google Vertex AI, Azure AI Foundry, or your own LiteLLM proxy.
+- **No seats to buy.** The extension is free and MIT-licensed. You pay your AI provider for usage.
 - **Works where your code is.** Azure Repos, GitHub, GitLab and Bitbucket.
+
+**[Build your pipeline file](https://subzone.github.io/ad-ai-pr-reviewer/#setup)** | **[Estimate the cost](https://subzone.github.io/ad-ai-pr-reviewer/#cost)** | **[One-page brief for your team](https://subzone.github.io/ad-ai-pr-reviewer/marketing/ai-pr-reviewer-brief.pdf)**
 
 ---
 
@@ -235,6 +241,22 @@ steps:
 
 ---
 
+## How a review runs
+
+![Five steps from opening a pull request to comments landing on it](images/diagrams/review-run.png)
+
+## Choose how deep it looks
+
+![Standard mode makes 1 AI call for five files, per-file mode makes 6, and per-file with two specialists makes 11](images/diagrams/review-depth.png)
+
+| Mode | Settings | Use it for |
+|---|---|---|
+| Standard | `aiReviewMode: standard` | Small pull requests, lowest cost. One summary comment |
+| Per file | `aiReviewMode: per-file` | Most teams. Comments on the changed lines, plus a summary |
+| With specialists | `aiReviewMode: per-file`, `aiEnableSkills: true`, `aiSkills: security,performance` | Payments, login, personal data |
+
+---
+
 ## What it does
 
 The task has three actions you can mix and match:
@@ -309,10 +331,10 @@ Enable the Claude model in **AWS Console → Bedrock → Model access** for your
     awsRegion: us-east-1
     awsAccessKeyId: $(AWS_ACCESS_KEY_ID)         # optional — leave blank to use IAM role
     awsSecretAccessKey: $(AWS_SECRET_ACCESS_KEY) # optional — leave blank to use IAM role
-    aiModel: anthropic.claude-3-5-sonnet-20241022-v2:0
+    aiModel: global.anthropic.claude-sonnet-4-6
 ```
 
-> **Bedrock model IDs** use the `anthropic.` prefix. Newer models on cross-region inference use the `us.` / `eu.` prefix (e.g. `us.anthropic.claude-opus-4-5:0`).
+> Use an inference profile ID. The prefix decides where requests can run: `global.`, or a region group such as `eu.` or `us.`.
 
 </details>
 
@@ -356,19 +378,17 @@ Point the task at your LiteLLM proxy. The proxy handles the actual model routing
 
 ---
 
-## Choose a model
+## Choose a model and see the cost
 
-All providers support these Claude models (use the exact ID for your provider):
+Start with `claude-sonnet-4-6`. Use `claude-haiku-4-5-20251001` for the lowest cost and `claude-opus-4-6` for code where a missed problem is expensive.
 
-| Model | Speed | Cost (Anthropic) | Best for |
-|---|---|---|---|
-| `claude-haiku-4-5-20251001` | ⚡ Fast | $0.80 / 1M tokens | High volume, quick feedback |
-| `claude-sonnet-4-6` | ◎ Balanced | $3 / 1M tokens | **General use — recommended** |
-| `claude-opus-4-6` | ◎ Thorough | $15 / 1M tokens | Security audits, complex changes |
+| Depth | Haiku 4.5 | Sonnet 4.6 | Opus 4.6 |
+|---|---:|---:|---:|
+| Standard | $0.008 | $0.024 | $0.040 |
+| Per file | $0.021 | $0.064 | $0.107 |
+| Per file, 2 specialists | $0.039 | $0.118 | $0.196 |
 
-> AWS Bedrock uses different model IDs — see the Bedrock section above. Pricing on Azure / Bedrock / Vertex may differ from Anthropic direct.
-
-Typical cost per PR: **$0.001 – $0.05** depending on diff size and model.
+Estimate for one review of 5 files and 300 changed lines, in US dollars. It assumes about 12 tokens per changed line, 400 output tokens per AI call and [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing) in December 2026. Every push to a pull request runs a new review. Try your own numbers in the [cost estimator](https://subzone.github.io/ad-ai-pr-reviewer/#cost), and read `ReviewEstimatedCost` after a run for the figure for that review.
 
 ---
 
@@ -448,7 +468,8 @@ AI review can miss problems and be misled by the content of a pull request. Keep
 - [GitLab setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_GITLAB.md)
 - [Bitbucket setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_BITBUCKET.md)
 - [Pipelines and variable groups](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_ADO.md)
-- [User guide](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md) — all actions, models, cost estimates
+- [Roadmap](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/ROADMAP.md), including fixes as pull requests
+- [User guide](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md)
 - [Troubleshooting](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/TROUBLESHOOTING.md)
 - [FAQ](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/FAQ.md)
 - [Source code](https://github.com/subzone/ad-ai-pr-reviewer)

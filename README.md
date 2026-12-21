@@ -1,279 +1,91 @@
-# AI PR Reviewer — Azure DevOps Extension
+# AI PR Reviewer for Azure DevOps
 
 [![CI](https://github.com/subzone/ad-ai-pr-reviewer/actions/workflows/ci.yml/badge.svg)](https://github.com/subzone/ad-ai-pr-reviewer/actions/workflows/ci.yml)
-[![Marketplace](https://img.shields.io/badge/ADO%20Marketplace-subzone.ad--ai--pr--reviewer-blue?logo=azuredevops)](https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An Azure DevOps pipeline task that creates pull requests and posts **AI-generated code review comments** on Azure Repos, GitHub, GitLab, and Bitbucket — all from your ADO pipeline. Comments are clearly marked as AI-generated so reviewers always know what they're looking at.
+AI pull request review that runs in your own Azure DevOps pipeline and uses the AI provider your company already has. It comments on the lines that need attention. A person still decides what to merge.
 
-![icon](images/extension-icon.png)
+**[Install from Marketplace](https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer)** | **[Build your pipeline file](https://subzone.github.io/ad-ai-pr-reviewer/#setup)** | **[Estimate the cost](https://subzone.github.io/ad-ai-pr-reviewer/#cost)**
 
----
+![Your pull request goes from your Azure DevOps to the AI provider you choose, with no review vendor in between](images/diagrams/data-path.png)
 
-## Table of Contents
+- **No review vendor in the middle.** The task runs on your build agent and calls your AI provider directly.
+- **Use the cloud you have.** Anthropic, AWS Bedrock, Google Vertex AI, Azure AI Foundry, Azure OpenAI, or your own LiteLLM proxy.
+- **No seats to buy.** The extension is free and MIT-licensed. You pay your AI provider for usage.
+- **Works where your code is.** Azure Repos, GitHub, GitLab and Bitbucket.
 
-- [Features](#features)
-- [Quick Start](#quick-start)
-- [Setup Guides](#setup-guides)
-- [How to Use](#how-to-use)
-- [Supported Providers](#supported-providers)
-- [Claude Models](#claude-models)
-- [Task Inputs](#task-inputs)
-- [Output Variables](#output-variables)
-- [Examples](#examples)
-- [Contributing](#contributing)
-- [Security](#security)
-- [License](#license)
+## Quick start with Azure Repos
 
----
+1. [Install the extension](https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer).
+2. In **Pipelines > Library**, create a variable group `ai-reviewer-secrets` with a secret `ANTHROPIC_API_KEY`.
+3. Commit this file and create a pipeline from it:
 
-## Features
+   ```yaml
+   trigger: none
 
-- **Create PRs** on Azure Repos, GitHub, GitLab, Bitbucket Cloud, or Bitbucket Server from any ADO pipeline
-- **AI code review** powered by [Claude](https://anthropic.com) — posts a structured review comment directly on the PR
-- **🆕 Inline code suggestions** — AI posts comments directly on changed lines with one-click fixes when the AI returns exact replacement code (`per-file` mode)
-- **🆕 Specialized review skills** — Domain-specific expert reviewers (security, performance, database, API, accessibility)
-- **Multiple AI hosting options** — Anthropic direct, Azure AI Foundry, AWS Bedrock, Google Vertex AI, or LiteLLM
-- **Per-file review mode** — reviews each file individually then synthesizes findings
-- **AI tool calling** — Agents can read files, search code, gather context beyond visible diff
-- **Parallel execution** — Multiple files and skills reviewed simultaneously (85% faster)
-- **Post comments** on existing PRs, labelled as AI PR Comments
-- Detects and handles duplicate PRs gracefully
-- Configurable diff truncation to stay within token limits on large PRs
-- **Anti-hallucination safeguards** — Intelligent file selection, validation checks, mandatory citations
-- **Token tracking & cost estimation** — Monitor usage and costs per PR
-- Exposes `PrUrl`, `PrNumber`, `ReviewVerdict`, `ReviewTotalIssues`, and `ReviewSummary` as output variables
-- Works with GitHub Enterprise, GitLab self-hosted, Bitbucket Server/Data Center
+   variables:
+   - group: ai-reviewer-secrets
 
----
+   pool:
+     vmImage: ubuntu-latest
 
-## 🎯 Specialized Review Skills (New!)
+   steps:
+   - task: AiPrReviewer@1
+     inputs:
+       action: reviewPR
+       provider: azure-repos
+       enableAiReview: true
+       aiReviewMode: per-file
+       aiApiKey: $(ANTHROPIC_API_KEY)
+       aiModel: claude-sonnet-4-6
+   ```
 
-Get expert-level analysis with domain-specific AI agents that run in parallel:
+4. In the repository's **Security** settings, set **Contribute to pull requests** to *Allow* for the project's Build Service.
+5. In the target branch's **Policies**, add the pipeline under **Build validation**.
+6. Open a pull request.
 
-### Available Skills
+Details and troubleshooting: [Azure Repos setup](docs/SETUP_AZURE_REPOS.md). For another git host, use the [pipeline builder](https://subzone.github.io/ad-ai-pr-reviewer/#setup) or its guide: [GitHub](docs/SETUP_GITHUB.md), [GitLab](docs/SETUP_GITLAB.md), [Bitbucket](docs/SETUP_BITBUCKET.md).
 
-<table>
-<tr>
-<td align="center">🔒</td>
-<td><strong>Security</strong><br/>SQL injection, XSS, CSRF, auth bypass, hardcoded credentials<br/><em>Essential for auth, payments, user data</em></td>
-</tr>
-<tr>
-<td align="center">⚡</td>
-<td><strong>Performance</strong><br/>N+1 queries, inefficient algorithms, blocking operations<br/><em>Database queries, loops, real-time features</em></td>
-</tr>
-<tr>
-<td align="center">🗄️</td>
-<td><strong>Database</strong><br/>Migration safety, missing indexes, data integrity issues<br/><em>Schema changes, migrations, query optimization</em></td>
-</tr>
-<tr>
-<td align="center">🔌</td>
-<td><strong>API Design</strong><br/>Breaking changes, REST compliance, validation gaps<br/><em>Endpoints, routes, GraphQL, versioning</em></td>
-</tr>
-<tr>
-<td align="center">♿</td>
-<td><strong>Accessibility</strong><br/>WCAG violations, ARIA issues, keyboard navigation<br/><em>UI components, forms, interactive elements</em></td>
-</tr>
-</table>
+## How a review runs
 
-### Quick Example
+![Five steps from opening a pull request to comments landing on it](images/diagrams/review-run.png)
 
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    action: reviewPR
-    provider: github
-    enableAiReview: true
-    aiReviewMode: per-file
-    
-    # Enable specialized skills
-    aiEnableSkills: true
-    aiSkills: security,performance
-    aiSkillAutoDetect: true  # Auto-add relevant skills
-```
+## Choose how deep it looks
 
-**Result:**
-```
-🎯 Skills Mode: security,performance
-   Auto-detection: enabled
+![Standard mode makes 1 AI call for five files, per-file mode makes 6, and per-file with two specialists makes 11](images/diagrams/review-depth.png)
 
-  Running 3 skill(s) for src/auth/login.ts: Security, API, Performance
-  [src/auth/login.ts] Skills Summary:
-    - Security: 3 findings (100% quality, 1250ms)
-    - API: 1 findings (100% quality, 980ms)
-    - Performance: 0 findings (-, 890ms)
+| Mode | Settings | Use it for |
+|---|---|---|
+| Standard | `aiReviewMode: standard` | Small pull requests and the lowest cost. One summary comment |
+| Per file | `aiReviewMode: per-file` | Most teams. Comments on the changed lines, plus a summary |
+| With specialists | `aiReviewMode: per-file`<br>`aiEnableSkills: true`<br>`aiSkills: security,performance` | Payments, login, personal data |
 
-### src/auth/login.ts
+### What it costs
 
-🔴 [security] Hardcoded Password Salt
-  Salt should be randomly generated, not hardcoded
-  ```diff
-  + const salt = "fixed-salt-123";
-  ```
-  💡 Use crypto.randomBytes(16).toString('hex')
-```
+| Depth | Haiku 4.5 | Sonnet 4.6 | Opus 4.6 |
+|---|---:|---:|---:|
+| Standard | $0.008 | $0.024 | $0.040 |
+| Per file | $0.021 | $0.064 | $0.107 |
+| Per file, 2 specialists | $0.039 | $0.118 | $0.196 |
 
-### Why Use Skills?
+Estimate for one review of 5 files and 300 changed lines, in US dollars. It assumes about 12 tokens per changed line, 400 output tokens per AI call and [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing) in December 2026. Every push to a pull request runs a new review. Try your own numbers in the [cost estimator](https://subzone.github.io/ad-ai-pr-reviewer/#cost), and read `ReviewEstimatedCost` after a run for the figure for that review.
 
-✅ **85% faster** — Parallel execution vs sequential  
-✅ **Expert analysis** — Specialized prompts per domain  
-✅ **Auto-detection** — Smart skill selection  
-✅ **Cost-effective** — Focus tokens on relevant expertise  
+## The three actions
 
-📚 **Learn more:** [Specialized Skills Guide](docs/USER_GUIDE_SKILLS.md) | [Architecture Diagrams](docs/ARCHITECTURE_DIAGRAMS.md)
+| `action` | What it does |
+|---|---|
+| `reviewPR` | Reviews an open pull request |
+| `createPR` | Opens a pull request from a branch, and reviews it if `enableAiReview` is on |
+| `commentPR` | Posts your own text on a pull request, such as build results |
 
----
+## What to know before you rely on it
 
-## Quick Start
+- It can miss problems and it can be wrong. Keep a person as the approver.
+- `ReviewVerdict` is read from the AI's summary text. Use it as a signal, not as your only merge gate.
+- By default it reviews up to 10 files. It reads 500 diff lines in standard mode, or about 166 per file in per-file mode. Raise `aiMaxFiles` and `aiMaxDiffLines` for larger pull requests.
+- With `aiEnableTools` on, the AI can read files in the checkout and sends what it reads to your AI provider. Leave it off for outside contributors. See [SECURITY.md](SECURITY.md).
 
-### 1. Install the Extension
-
-Go to [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer) and install into your Azure DevOps organization.
-
-### 2. Review PRs with AI
-
-```yaml
-trigger: none
-
-pr:
-  branches:
-    include: [main]
-
-variables:
-- group: ai-reviewer-secrets
-
-pool:
-  vmImage: ubuntu-latest
-
-steps:
-- task: AiPrReviewer@1
-  inputs:
-    action: reviewPR
-    provider: github
-    accessToken: $(GITHUB_PAT)
-    repository: myorg/myrepo
-    prNumber: $(System.PullRequest.PullRequestNumber)
-    enableAiReview: true
-    aiApiKey: $(ANTHROPIC_API_KEY)
-    aiModel: claude-sonnet-4-6
-```
-
-See **[Quick Start Examples](#examples)** below for more.
-
----
-
-## Setup Guides
-
-Choose your git provider and follow the setup guide:
-
-### Per-Provider Setup
-- **[Azure Repos Setup Guide](docs/SETUP_AZURE_REPOS.md)** (no token needed)
-- **[GitHub Setup Guide](docs/SETUP_GITHUB.md)** (classic & fine-grained tokens)
-- **[GitLab Setup Guide](docs/SETUP_GITLAB.md)** (cloud & self-hosted)
-- **[Bitbucket Setup Guide](docs/SETUP_BITBUCKET.md)** (Cloud & Server/Data Center)
-- **[Pipelines and Secrets Guide](docs/SETUP_ADO.md)** (pipelines, variable groups, secrets)
-
-### General Resources
-- **[User Guide](docs/USER_GUIDE.md)** — How to use each action, choose models, customize reviews
-- **[Model Comparison Guide](docs/MODEL_COMPARISON.md)** — Which AI model to use, cost analysis, scenario recommendations
-- **[Troubleshooting Guide](docs/TROUBLESHOOTING.md)** — Error messages and solutions
-- **[FAQ](docs/FAQ.md)** — Common questions, costs, security
-
----
-
-## Supported Providers
-
-| Provider | Create PR | AI Review | Post Comment |
-|---|:---:|:---:|:---:|
-| Azure Repos | ✅ | ✅ | ✅ |
-| GitHub | ✅ | ✅ | ✅ |
-| GitLab (cloud) | ✅ | ✅ | ✅ |
-| GitLab (self-hosted) | ✅ | ✅ | ✅ |
-| Bitbucket Cloud | ✅ | ✅ | ✅ |
-| Bitbucket Server / Data Center | ✅ | ✅ | ✅ |
-
----
-
-## How to Use
-
-The plugin has three main actions:
-
-### 1. `createPR` — Create a Pull Request
-
-Creates a PR and optionally gets an AI review:
-
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    action: createPR
-    provider: github
-    accessToken: $(GITHUB_PAT)
-    repository: myorg/myrepo
-    sourceBranch: feature/my-change
-    targetBranch: main
-    prTitle: "Add new API endpoint"
-    prDescription: "Adds POST /api/items with validation"
-    enableAiReview: true
-    aiApiKey: $(ANTHROPIC_API_KEY)
-    aiModel: claude-sonnet-4-6
-```
-
-### 2. `reviewPR` — Review an Existing PR
-
-Fetches a PR's diff and posts an AI review:
-
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    action: reviewPR
-    provider: github
-    accessToken: $(GITHUB_PAT)
-    repository: myorg/myrepo
-    prNumber: 42
-    enableAiReview: true
-    aiApiKey: $(ANTHROPIC_API_KEY)
-    aiModel: claude-opus-4-6
-    aiReviewContext: "Focus on security and breaking changes"
-```
-
-### 3. `commentPR` — Post a Manual Comment
-
-Posts a comment tagged as AI-generated:
-
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    action: commentPR
-    provider: github
-    accessToken: $(GITHUB_PAT)
-    repository: myorg/myrepo
-    prNumber: 42
-    commentBody: |
-      Build **$(Build.BuildNumber)** passed. Ready for review.
-```
-
----
-
-## Claude Models
-
-| Model | Speed | Quality | Best for |
-|---|---|---|---|
-| `claude-opus-4-6` | Slower | Highest | Complex reviews, security audits |
-| `claude-sonnet-4-6` | Balanced | High | General use (recommended) |
-| `claude-haiku-4-5-20251001` | Fastest | Good | High-volume pipelines, cost-sensitive |
-
-**Cost estimate for 20 PRs/day:**
-- Haiku: ~$2/month
-- Sonnet: ~$6/month
-- Opus: ~$30/month
-
-📊 **[Full Model Comparison →](docs/MODEL_COMPARISON.md)** — Compare Claude vs GPT-4o vs Gemini with detailed cost analysis and quality metrics.
-
-See [USER_GUIDE.md → Model Selection](docs/USER_GUIDE.md#claude-model-selection) for decision tree.
-
----
-
-## Task Inputs
+## All inputs
 
 ### Source Repository
 
@@ -289,7 +101,7 @@ See [USER_GUIDE.md → Model Selection](docs/USER_GUIDE.md#claude-model-selectio
 
 | Input | Required | Default | Description |
 |---|:---:|---|---|
-| `sourceBranch` | | `$(Build.SourceBranchName)` | Head branch (for `createPR`) |
+| `sourceBranch` | | `$(Build.SourceBranch)` | Head branch (for `createPR`) |
 | `targetBranch` | | `main` | Base branch (for `createPR`) |
 | `prTitle` | | | PR title (for `createPR`) |
 | `prDescription` | | | PR body text, markdown supported (for `createPR`) |
@@ -302,7 +114,7 @@ See [USER_GUIDE.md → Model Selection](docs/USER_GUIDE.md#claude-model-selectio
 | Input | Required | Default | Description |
 |---|:---:|---|---|
 | `enableAiReview` | | `false` | Enable AI review (valid for `createPR` and `reviewPR`) |
-| `aiProvider` | | `anthropic` | `anthropic` \| `azure` \| `bedrock` \| `vertex` \| `litellm` |
+| `aiProvider` | | `anthropic` | `anthropic` \| `azure` \| `azure-openai` \| `bedrock` \| `vertex` \| `litellm` \| `googleai` \| `githubmodels` |
 | `aiApiKey` | | | API key — required for `anthropic`, `azure`, `litellm` |
 | `aiBaseUrl` | | | Endpoint URL — required for `azure` and `litellm` |
 | `awsRegion` | | | AWS region — required for `bedrock` (e.g. `us-east-1`) |
@@ -315,165 +127,33 @@ See [USER_GUIDE.md → Model Selection](docs/USER_GUIDE.md#claude-model-selectio
 | `aiMaxDiffLines` | | `500` | Truncate diff at this many lines |
 | `aiReviewMode` | | `standard` | `standard` (whole diff) or `per-file` (file-by-file with synthesis) |
 | `aiMaxFiles` | | `10` | Max files reviewed in `per-file` mode |
+| `aiEnableInlineComments` | | `true` | Comment on the changed lines (requires `per-file` mode) |
 | `aiEnableReasoning` | | `false` | Show AI's reasoning process in logs |
-| `aiEnableTools` | | `false` | Allow AI to read files, search code (requires `per-file` mode) |
+| `aiEnableTools` | | `false` | Let the AI read and search files in the checkout (requires `per-file` mode) |
 | `aiEnableSkills` | | `false` | Enable specialized review skills (requires `per-file` mode) — [Learn More](docs/USER_GUIDE_SKILLS.md) |
 | `aiSkills` | | | Comma-separated skill IDs: `security,performance,database,api,accessibility` |
 | `aiSkillAutoDetect` | | `true` | Auto-add relevant skills based on file patterns and content |
 
 ---
 
-## Output Variables
+## Output variables
 
-| Variable | Description |
-|---|---|
-| `PrUrl` | URL of the created or found PR |
-| `PrNumber` | Number of the created or found PR |
-| `ReviewVerdict` | `lgtm` · `needs-work` · `critical` |
-| `ReviewTotalIssues` | Count of issues found |
-| `ReviewSummary` | One-line summary from Claude |
+`PrUrl`, `PrNumber`, `ReviewVerdict` (`lgtm`, `needs-work`, `critical`), `ReviewTotalIssues`, `ReviewSummary`, `ReviewEstimatedCost` and token counts. Full list: [user guide](docs/USER_GUIDE.md#output-variables).
 
-Use in downstream steps:
+## Documentation
 
-```yaml
-- task: AiPrReviewer@1
-  name: CreatePR
-  inputs:
-    action: createPR
-    # ...
-
-- script: |
-    echo "PR: $(CreatePR.PrUrl) #$(CreatePR.PrNumber)"
-    echo "Verdict: $(CreatePR.ReviewVerdict) — $(CreatePR.ReviewTotalIssues) issues"
-    echo "Summary: $(CreatePR.ReviewSummary)"
-  displayName: 'Show PR Details'
-```
-
----
-
-## Access Token Permissions
-
-### GitHub
-- **Scopes:** `repo` (or `pull_requests: write` + `contents: read` for fine-grained PATs)
-
-### GitLab
-- **Scopes:** `api` or `read_api` + `write_repository`
-
-### Bitbucket Cloud
-- **App Password scopes:** `Repositories: Read`, `Pull requests: Read & Write`
-
-### Bitbucket Server
-- **Personal Access Token** with `Repository: Read`, `Pull requests: Read & Write`
-
-### Anthropic (AI review)
-- API key from [console.anthropic.com](https://console.anthropic.com)
-
----
-
-## Examples
-
-### Example 1: Create PR with AI Review (GitHub)
-
-```yaml
-trigger:
-  - feature/*
-
-variables:
-- group: github-secrets
-
-pool:
-  vmImage: 'ubuntu-latest'
-
-steps:
-- task: AiPrReviewer@1
-  inputs:
-    action: createPR
-    provider: github
-    accessToken: $(GITHUB_PAT)
-    repository: myorg/myrepo
-    sourceBranch: $(Build.SourceBranchName)
-    targetBranch: main
-    prTitle: "$(Build.SourceBranchName): automated PR"
-    enableAiReview: true
-    aiApiKey: $(ANTHROPIC_API_KEY)
-    aiModel: claude-sonnet-4-6
-```
-
-### Example 2: Review Existing PR (GitLab)
-
-```yaml
-trigger: none
-
-variables:
-- group: gitlab-secrets
-
-pool:
-  vmImage: 'ubuntu-latest'
-
-steps:
-- task: AiPrReviewer@1
-  inputs:
-    action: reviewPR
-    provider: gitlab
-    accessToken: $(GITLAB_PAT)
-    repository: mygroup/myproject
-    serverUrl: $(GITLAB_SERVER_URL)
-    prNumber: $(PR_NUMBER)
-    enableAiReview: true
-    aiApiKey: $(ANTHROPIC_API_KEY)
-    aiModel: claude-opus-4-6
-    aiReviewContext: "Focus on security and breaking changes"
-```
-
-### Example 3: Post Comment (Bitbucket)
-
-```yaml
-- task: AiPrReviewer@1
-  inputs:
-    action: commentPR
-    provider: bitbucket
-    accessToken: $(BITBUCKET_USERNAME):$(BITBUCKET_APP_PASSWORD)
-    repository: myworkspace/myrepo
-    prNumber: $(PR_NUMBER)
-    commentBody: |
-      Build **$(Build.BuildNumber)** passed ✅
-
-      Tests: 245 passed
-      Coverage: 87%
-```
-
-For more examples, see the [`examples/`](examples/) directory:
-
-| File | Description |
-|---|---|
-| [`github-pipeline.yml`](examples/github-pipeline.yml) | Full GitHub integration — create PR, AI review, build status comment |
-| [`gitlab-pipeline.yml`](examples/gitlab-pipeline.yml) | Full GitLab integration — cloud and self-hosted, create MR, AI review |
-| [`bitbucket-pipeline.yml`](examples/bitbucket-pipeline.yml) | Full Bitbucket integration — Cloud and Server/Data Center |
-| [`pipeline.yml`](examples/pipeline.yml) | Quick reference — all three actions in one file |
-
----
-
-## Support & Documentation
-
-- 📖 **[Full Documentation](https://github.com/subzone/ad-ai-pr-reviewer)** on GitHub
-- 🔧 **[Setup Guides](docs/)** for each provider
-- 🆘 **[Troubleshooting Guide](docs/TROUBLESHOOTING.md)** for error solutions
-- ❓ **[FAQ](docs/FAQ.md)** for common questions
-- 🐛 **[Report Issues](https://github.com/subzone/ad-ai-pr-reviewer/issues)** on GitHub
-
----
+- [User guide](docs/USER_GUIDE.md): every action, provider and option
+- [Specialist reviewers](docs/USER_GUIDE_SKILLS.md)
+- [Choosing a model](docs/MODEL_COMPARISON.md)
+- [How it works inside](docs/ARCHITECTURE_DIAGRAMS.md)
+- [Pipelines and secrets](docs/SETUP_ADO.md)
+- [Troubleshooting](docs/TROUBLESHOOTING.md) and [FAQ](docs/FAQ.md)
+- [Roadmap](docs/ROADMAP.md), including fixes as pull requests
+- [One-page brief](marketing/ai-pr-reviewer-brief.pdf) for people who need to approve it
 
 ## Contributing
 
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md).
-
----
-
-## Security
-
-To report a vulnerability, see [SECURITY.md](SECURITY.md).
-
----
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 

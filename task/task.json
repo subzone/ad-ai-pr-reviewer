@@ -95,7 +95,7 @@
       "name": "sourceBranch",
       "type": "string",
       "label": "Source Branch (head)",
-      "defaultValue": "$(Build.SourceBranchName)",
+      "defaultValue": "$(Build.SourceBranch)",
       "required": false,
       "groupName": "pr",
       "helpMarkDown": "The branch containing your changes. Defaults to the current build branch.",

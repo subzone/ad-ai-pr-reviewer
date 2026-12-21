@@ -1,1711 +1,194 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI PR Reviewer — Azure DevOps Extension</title>
-  <meta name="description" content="Automatic AI code reviews on GitHub, GitLab &amp; Bitbucket — triggered directly from Azure DevOps pipelines." />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    :root {
-      --navy:   #0c1929;
-      --navy2:  #112236;
-      --orange: #f97316;
-      --orange2:#ea580c;
-      --white:  #ffffff;
-      --off:    #f8fafc;
-      --gray:   #f1f5f9;
-      --border: #e2e8f0;
-      --text:   #0f172a;
-      --muted:  #64748b;
-      --green:  #059669;
-      --radius: 12px;
-    }
-
-    html { scroll-behavior: smooth; }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
-      background: var(--white);
-      color: var(--text);
-      line-height: 1.6;
-    }
-
-    a { color: inherit; text-decoration: none; }
-
-    /* ── Nav ── */
-    nav {
-      position: sticky; top: 0; z-index: 100;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 2.5rem; height: 64px;
-      background: rgba(255,255,255,0.92);
-      backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .nav-logo {
-      display: flex; align-items: center; gap: 10px;
-      font-weight: 800; font-size: 1rem; color: var(--navy);
-      letter-spacing: -0.01em;
-    }
-
-    .nav-logo img { width: 28px; height: 28px; border-radius: 6px; }
-
-    .nav-links { display: flex; align-items: center; gap: 2rem; font-size: 0.875rem; }
-    .nav-links a { color: var(--muted); font-weight: 500; transition: color .15s; }
-    .nav-links a:hover { color: var(--text); }
-
-    .btn {
-      display: inline-flex; align-items: center; gap: 6px;
-      padding: 8px 18px; border-radius: 8px;
-      font-size: 0.875rem; font-weight: 700;
-      cursor: pointer; transition: all .15s;
-    }
-    .btn-primary {
-      background: var(--orange); color: #fff;
-      box-shadow: 0 1px 3px rgba(249,115,22,.4);
-    }
-    .btn-primary:hover { background: var(--orange2); box-shadow: 0 4px 12px rgba(249,115,22,.35); }
-    .btn-ghost { color: var(--muted); }
-    .btn-ghost:hover { color: var(--text); }
-
-    /* ── Hero ── */
-    .hero {
-      background: var(--navy);
-      padding: 110px 2.5rem 100px;
-      text-align: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .hero::before {
-      content: '';
-      position: absolute; inset: 0;
-      background: radial-gradient(ellipse 70% 60% at 50% 100%, rgba(249,115,22,.12) 0%, transparent 70%);
-      pointer-events: none;
-    }
-
-    .hero-eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 5px 14px; border-radius: 20px;
-      border: 1px solid rgba(249,115,22,.35);
-      background: rgba(249,115,22,.08);
-      font-size: 0.78rem; font-weight: 700;
-      letter-spacing: .06em; text-transform: uppercase;
-      color: #fdba74; margin-bottom: 2rem;
-    }
-
-    .hero h1 {
-      font-size: clamp(2.2rem, 5.5vw, 4rem);
-      font-weight: 900; line-height: 1.1;
-      letter-spacing: -0.03em;
-      color: #fff; margin-bottom: 1.5rem;
-    }
-
-    .hero h1 em {
-      font-style: normal;
-      color: var(--orange);
-    }
-
-    .hero-sub {
-      font-size: 1.1rem; color: #94a3b8;
-      max-width: 520px; margin: 0 auto 2.5rem;
-      line-height: 1.7;
-    }
-
-    .hero-ctas {
-      display: flex; gap: .875rem; justify-content: center; flex-wrap: wrap;
-      margin-bottom: 4rem;
-    }
-
-    .btn-hero-primary {
-      background: var(--orange); color: #fff;
-      padding: 13px 28px; font-size: 1rem; font-weight: 700;
-      border-radius: 8px; display: inline-flex; align-items: center; gap: 7px;
-      box-shadow: 0 4px 20px rgba(249,115,22,.4);
-      transition: all .15s;
-    }
-    .btn-hero-primary:hover { background: var(--orange2); transform: translateY(-1px); box-shadow: 0 8px 28px rgba(249,115,22,.45); }
-
-    .btn-hero-outline {
-      background: rgba(255,255,255,.07); color: #cbd5e1;
-      padding: 13px 28px; font-size: 1rem; font-weight: 600;
-      border-radius: 8px; display: inline-flex; align-items: center; gap: 7px;
-      border: 1px solid rgba(255,255,255,.12); transition: all .15s;
-    }
-    .btn-hero-outline:hover { background: rgba(255,255,255,.12); color: #fff; }
-
-    .hero-stats {
-      display: flex; justify-content: center; gap: 3rem; flex-wrap: wrap;
-    }
-
-    .stat { text-align: center; }
-    .stat-num { font-size: 1.75rem; font-weight: 900; color: #fff; letter-spacing: -0.02em; }
-    .stat-label { font-size: 0.78rem; color: #64748b; font-weight: 500; margin-top: 2px; }
-
-    /* ── Sections ── */
-    section { padding: 90px 2.5rem; }
-    .container { max-width: 1080px; margin: 0 auto; }
-
-    .section-tag {
-      display: inline-block;
-      font-size: 0.75rem; font-weight: 700; letter-spacing: .08em;
-      text-transform: uppercase; color: var(--orange);
-      margin-bottom: .75rem;
-    }
-
-    h2 {
-      font-size: clamp(1.6rem, 3vw, 2.4rem);
-      font-weight: 800; letter-spacing: -0.02em;
-      line-height: 1.2; margin-bottom: 1rem;
-    }
-
-    .sub { color: var(--muted); max-width: 520px; margin-bottom: 3.5rem; font-size: 1.05rem; }
-
-    /* ── Feature grid ── */
-    .feat-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-      gap: 1.5rem;
-    }
-
-    .feat-card {
-      padding: 1.75rem;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--white);
-      transition: box-shadow .2s, border-color .2s;
-    }
-    .feat-card:hover {
-      box-shadow: 0 8px 24px rgba(15,23,42,.08);
-      border-color: #cbd5e1;
-    }
-
-    .feat-icon {
-      width: 44px; height: 44px; border-radius: 10px;
-      background: var(--gray);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.25rem; margin-bottom: 1.1rem;
-    }
-
-    .feat-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: .4rem; }
-    .feat-card p { font-size: 0.875rem; color: var(--muted); line-height: 1.65; }
-
-    /* ── Alternating bg ── */
-    .bg-off { background: var(--off); }
-
-    /* ── Providers ── */
-    .provider-cols {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 2.5rem;
-    }
-
-    .provider-col h3 {
-      font-size: 0.72rem; font-weight: 700; letter-spacing: .1em;
-      text-transform: uppercase; color: var(--muted);
-      margin-bottom: 1.1rem;
-    }
-
-    .pill-list { display: flex; flex-direction: column; gap: .5rem; }
-
-    .pill {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 7px 13px; border-radius: 8px;
-      border: 1px solid var(--border);
-      background: var(--white);
-      font-size: 0.84rem; font-weight: 500; color: var(--text);
-    }
-
-    /* ── Steps ── */
-    .steps {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-      gap: 1.5rem;
-    }
-
-    .step {
-      padding: 2rem;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--white);
-      position: relative;
-    }
-
-    .step-num {
-      width: 38px; height: 38px; border-radius: 10px;
-      background: var(--navy); color: var(--orange);
-      display: flex; align-items: center; justify-content: center;
-      font-weight: 900; font-size: 1.1rem;
-      margin-bottom: 1.1rem;
-    }
-
-    .step h3 { font-size: 1rem; font-weight: 700; margin-bottom: .4rem; }
-    .step p { font-size: 0.875rem; color: var(--muted); line-height: 1.65; }
-
-    /* ── Code tabs ── */
-    .code-wrapper {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: 0 4px 16px rgba(15,23,42,.06);
-    }
-
-    .code-tabs {
-      display: flex; overflow-x: auto;
-      background: var(--gray);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .code-tab {
-      padding: 10px 20px; font-size: 0.82rem; font-weight: 600;
-      color: var(--muted); cursor: pointer; white-space: nowrap;
-      border-bottom: 2px solid transparent; transition: all .15s;
-    }
-    .code-tab.active { color: var(--orange); background: var(--white); border-bottom-color: var(--orange); }
-    .code-tab:hover:not(.active) { color: var(--text); }
-
-    .code-block {
-      display: none;
-      background: #f8fafc;
-      padding: 1.75rem;
-      overflow-x: auto;
-    }
-    .code-block.active { display: block; }
-
-    pre {
-      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
-      font-size: 0.82rem; line-height: 1.8; color: var(--text);
-    }
-
-    /* Light code theme */
-    .kw  { color: #7c3aed; font-weight: 600; }  /* key names */
-    .val { color: #0369a1; }                      /* values */
-    .cmt { color: #94a3b8; }                      /* comments */
-    .var { color: #b45309; font-weight: 500; }    /* variables */
-    .str { color: #0369a1; }
-
-    /* ── Output vars ── */
-    .vars-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 1rem;
-    }
-
-    .var-card {
-      padding: 1.25rem 1.5rem;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--white);
-      transition: box-shadow .2s;
-    }
-    .var-card:hover { box-shadow: 0 4px 12px rgba(15,23,42,.07); }
-
-    .var-name {
-      font-family: 'SF Mono', Consolas, monospace;
-      font-size: 0.82rem; font-weight: 700;
-      color: var(--navy); margin-bottom: .35rem;
-    }
-
-    .var-card p { font-size: 0.8rem; color: var(--muted); }
-
-    /* ── CTA banner ── */
-    .cta-banner {
-      background: var(--navy);
-      border-radius: 16px;
-      padding: 3.5rem 3rem;
-      text-align: center;
-      position: relative; overflow: hidden;
-    }
-    .cta-banner::before {
-      content: '';
-      position: absolute; inset: 0;
-      background: radial-gradient(ellipse 60% 80% at 50% 120%, rgba(249,115,22,.15) 0%, transparent 70%);
-    }
-    .cta-banner h2 { color: #fff; position: relative; }
-    .cta-banner p { color: #94a3b8; max-width: 440px; margin: 1rem auto 2rem; position: relative; font-size: 1rem; }
-
-    /* ── Footer ── */
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 2rem 2.5rem;
-      display: flex; align-items: center; justify-content: space-between;
-      flex-wrap: wrap; gap: 1rem;
-      font-size: 0.83rem; color: var(--muted);
-    }
-
-    .footer-links { display: flex; gap: 1.5rem; flex-wrap: wrap; }
-    .footer-links a { color: var(--muted); transition: color .15s; }
-    .footer-links a:hover { color: var(--text); }
-
-    /* ── Configurator ── */
-    .configurator {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 2rem;
-      align-items: start;
-    }
-
-    .cfg-form { display: flex; flex-direction: column; gap: 1.25rem; }
-
-    .cfg-group > label {
-      display: block;
-      font-size: 0.72rem; font-weight: 700; letter-spacing: .1em;
-      text-transform: uppercase; color: var(--muted);
-      margin-bottom: .6rem;
-    }
-
-    .cfg-opts { display: flex; flex-wrap: wrap; gap: .4rem; }
-
-    .cfg-opt {
-      padding: 6px 14px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      background: var(--white);
-      color: var(--muted);
-      font-size: 0.82rem; font-weight: 600;
-      cursor: pointer; transition: all .15s;
-      font-family: inherit;
-    }
-    .cfg-opt.on { background: var(--navy); color: #fff; border-color: var(--navy); }
-    .cfg-opt:hover:not(.on) { border-color: #94a3b8; color: var(--text); }
-
-    .cfg-input {
-      width: 100%; padding: 8px 12px;
-      border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.84rem; font-family: inherit;
-      background: var(--white); color: var(--text);
-      transition: border-color .15s;
-    }
-    .cfg-input:focus { outline: none; border-color: var(--navy); }
-    .cfg-input::placeholder { color: var(--muted); }
-
-    .cfg-output {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      background: var(--white);
-      box-shadow: 0 4px 16px rgba(15,23,42,.06);
-      position: sticky; top: 80px;
-    }
-
-    .cfg-output-bar {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 10px 16px;
-      background: var(--gray); border-bottom: 1px solid var(--border);
-      font-size: 0.8rem; font-weight: 600; color: var(--muted);
-    }
-
-    .cfg-copy {
-      padding: 5px 14px;
-      border: 1px solid var(--border); border-radius: 6px;
-      font-size: 0.78rem; font-weight: 700;
-      background: var(--white); color: var(--text);
-      cursor: pointer; transition: all .15s; font-family: inherit;
-    }
-    .cfg-copy:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
-    .cfg-copy.copied { background: var(--green); color: #fff; border-color: var(--green); }
-
-    #cfg-yaml-display {
-      padding: 1.5rem;
-      font-family: 'SF Mono', 'Fira Code', Consolas, monospace;
-      font-size: 0.79rem; line-height: 1.8; color: var(--text);
-      white-space: pre; overflow-x: auto;
-      min-height: 320px;
-    }
-
-    @media (max-width: 800px) {
-      .configurator { grid-template-columns: 1fr; }
-      .cfg-output { position: static; }
-    }
-
-    @media (max-width: 640px) {
-      nav { padding: 0 1.25rem; }
-      .nav-links { display: none; }
-      .hero { padding: 80px 1.25rem 70px; }
-      section { padding: 70px 1.25rem; }
-      .hero-stats { gap: 2rem; }
-      .cta-banner { padding: 2.5rem 1.5rem; }
-      footer { flex-direction: column; text-align: center; }
-      .screenshots-grid { grid-template-columns: 1fr; }
-    }
-
-    /* ── Version badge ── */
-    .version-tag {
-      font-size: 0.68rem; font-weight: 700;
-      background: rgba(249,115,22,.12); color: var(--orange);
-      padding: 2px 8px; border-radius: 20px;
-      border: 1px solid rgba(249,115,22,.28);
-      letter-spacing: 0.03em; white-space: nowrap;
-    }
-
-    /* ── Screenshot gallery ── */
-    .screenshots-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(440px, 1fr));
-      gap: 1.75rem;
-    }
-
-    .screenshot-card {
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      overflow: hidden;
-      box-shadow: 0 2px 12px rgba(15,23,42,.07);
-      transition: box-shadow .2s, transform .2s;
-      background: var(--white);
-    }
-
-    .screenshot-card:hover {
-      box-shadow: 0 8px 28px rgba(15,23,42,.14);
-      transform: translateY(-2px);
-    }
-
-    .screenshot-card img {
-      width: 100%; height: auto; display: block;
-    }
-
-    .screenshot-caption {
-      padding: .85rem 1.1rem;
-      background: var(--gray);
-      border-top: 1px solid var(--border);
-      font-size: 0.82rem; color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .screenshot-caption strong { color: var(--text); }
-
-    /* ── Cost estimate ── */
-    #cfg-cost-estimate {
-      padding: 0.85rem 1rem;
-      background: rgba(249,115,22,.06);
-      border: 1px solid rgba(249,115,22,.2);
-      border-radius: 10px;
-      margin-top: -.1rem;
-      display: none;
-    }
-
-    .cfg-toggle-row {
-      display: flex; align-items: center; gap: 8px;
-      font-size: 0.875rem; font-weight: 500; cursor: pointer;
-    }
-    .cfg-toggle-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI PR Reviewer for Azure DevOps</title>
+<meta name="description" content="AI pull request review that runs in your own Azure DevOps pipeline and uses the AI provider your company already has. Free and open source.">
+<link rel="canonical" href="https://subzone.github.io/ad-ai-pr-reviewer/">
+<meta property="og:title" content="AI PR Reviewer for Azure DevOps">
+<meta property="og:description" content="AI pull request review that runs in your own pipeline, with the AI provider you already use.">
+<meta property="og:image" content="https://subzone.github.io/ad-ai-pr-reviewer/images/social-preview.png">
+<meta property="og:url" content="https://subzone.github.io/ad-ai-pr-reviewer/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/extension-icon.png">
+<link rel="stylesheet" href="site/style.css">
 </head>
 <body>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="#top"><img src="images/extension-icon.png" alt="">AI PR Reviewer <small id="version"></small></a>
+  <a class="link" href="#data">Where code goes</a>
+  <a class="link" href="#how">How it works</a>
+  <a class="link" href="#setup">Set it up</a>
+  <a class="link" href="#cost">Cost</a>
+  <a class="link" href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md">Docs</a>
+  <a class="link" href="https://github.com/subzone/ad-ai-pr-reviewer">GitHub</a>
+  <a class="btn small" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer">Install</a>
+</div></header>
 
-<!-- ── Nav ── -->
-<nav>
-  <div class="nav-logo">
-    <img src="images/extension-icon.png" alt="AI PR Reviewer" />
-    AI PR Reviewer
-    <span class="version-tag" id="version-tag">v1.0.8</span>
+<main id="top">
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>AI pull request review that runs in your own pipeline</h1>
+    <p class="lede">An Azure DevOps task that reads each pull request and comments on the lines that need attention. It uses the AI provider your company already has, so no new company receives your code.</p>
+    <div class="cta"><a class="btn" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer">Install from Marketplace</a><a class="btn plain" href="#setup">Build your pipeline file</a></div>
+    <p class="under">Free, open source, no seats to buy. Works with Azure Repos, GitHub, GitLab and Bitbucket.</p>
   </div>
-  <div class="nav-links">
-    <a href="#features">Features</a>
-    <a href="#in-action">Screenshots</a>
-    <a href="#providers">Providers</a>
-    <a href="#configurator">Configurator</a>
-    <a href="#models">Models & Costs</a>
-    <a href="#examples">Examples</a>
-    <a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md" target="_blank">Docs</a>
-    <a class="btn btn-ghost" href="https://github.com/subzone/ad-ai-pr-reviewer" target="_blank">GitHub</a>
-    <a class="btn btn-primary" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer" target="_blank">Install free →</a>
+  <div id="d-review">
+    <div class="pr">
+      <div class="pr-head"><span>src/billing/refunds.py</span><span>+1 −1</span></div>
+      <div class="diff">
+        <div class="row"><span class="n">41</span><span></span><span class="t">def find_refund(cursor, refund_id):</span></div>
+        <div class="row del"><span class="n">42</span><span>−</span><span class="t">    cursor.execute(FIND_REFUND, (refund_id,))</span></div>
+        <div class="row add" id="line"><span class="n">42</span><span>+</span><span class="t">    cursor.execute(f"SELECT * FROM refunds WHERE id = {refund_id}")</span></div>
+      </div>
+      <div class="note">
+        <p><b class="sev">High, security.</b> <strong>Refund lookup is open to SQL injection</strong></p>
+        <p>The new line puts <code>refund_id</code> directly into the query. A crafted ID could read or change other rows.</p>
+        <p>How to fix: pass the value as a query parameter.</p>
+        <div class="fix diff"><div class="row add"><span class="n">42</span><span>+</span><span class="t">    cursor.execute("SELECT * FROM refunds WHERE id = %s", (refund_id,))</span></div></div>
+        <button type="button" class="btn small" id="commit">Commit suggestion</button>
+        <span class="done" id="committed" aria-live="polite"></span>
+      </div>
+      <div class="diff"><div class="row"><span class="n">43</span><span></span><span class="t">    return cursor.fetchone()</span></div></div>
+    </div>
+    <p class="caption">Example of a review comment. Try the button. The commit button appears only when the AI supplies exact replacement code for one line.</p>
   </div>
-</nav>
+</div></div>
 
-<!-- ── Hero ── -->
-<div class="hero">
-  <div class="hero-eyebrow">Azure DevOps Marketplace Extension</div>
-  <h1>Code reviews that<br /><em>actually ship</em></h1>
-  <p class="hero-sub">Claude reviews every pull request on GitHub, GitLab, and Bitbucket — all triggered from your Azure DevOps pipeline. No servers to manage. No webhooks to configure.</p>
-  <div class="hero-ctas">
-    <a class="btn-hero-primary" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer" target="_blank">
-      Install from Marketplace
-    </a>
-    <a class="btn-hero-outline" href="https://github.com/subzone/ad-ai-pr-reviewer" target="_blank">
-      View source →
-    </a>
+<section class="band tint" id="data"><div class="wrap">
+  <h2>Your code goes to one place, and you choose it</h2>
+  <p class="lede">The task runs on your build agent and calls your AI provider directly. We run no servers, so there is nothing of ours for your code to pass through. Pick a provider to see the path.</p>
+  <div class="chips" style="margin-top:1.4rem" role="group" aria-label="AI provider"><button type="button" class="chip" data-set="dest" data-val="anthropic" aria-pressed="true">Anthropic</button><button type="button" class="chip" data-set="dest" data-val="bedrock" aria-pressed="false">AWS Bedrock</button><button type="button" class="chip" data-set="dest" data-val="vertex" aria-pressed="false">Google Vertex AI</button><button type="button" class="chip" data-set="dest" data-val="azure" aria-pressed="false">Azure AI Foundry</button><button type="button" class="chip" data-set="dest" data-val="azure-openai" aria-pressed="false">Azure OpenAI</button><button type="button" class="chip" data-set="dest" data-val="litellm" aria-pressed="false">Your own proxy (LiteLLM)</button></div>
+  <div class="dia" id="d-data">
+    <div class="flow">
+      <div class="zone"><strong>Your Azure DevOps</strong><div class="inner">
+        <div class="node code"><b>Pull request</b><span>In Azure Repos, or your other git host</span></div>
+        <div class="arrow back" aria-hidden="true"></div>
+        <div class="node pipe"><b>AI PR Reviewer task</b><span>On your build agent</span></div>
+      </div></div>
+      <div class="arrow back"><em>diff and review</em></div>
+      <div class="zone" id="destzone"><strong id="desthead">Your Anthropic account</strong><div class="node ai"><b id="destname">Claude API</b><span id="destnote">Under your agreement with Anthropic</span></div></div>
+    </div>
+    <div class="versus"><h3>With a typical hosted review service</h3>
+      <div class="flow">
+        <div class="node code"><b>Pull request</b><span>Your git host</span></div><div class="arrow" aria-hidden="true"></div>
+        <div class="node other"><b>Vendor’s servers</b><span>Another supplier to assess</span></div><div class="arrow" aria-hidden="true"></div>
+        <div class="node other"><b>Vendor’s AI provider</b><span>Chosen by the vendor</span></div>
+      </div></div>
   </div>
-  <div class="hero-stats">
-    <div class="stat">
-      <div class="stat-num">3</div>
-      <div class="stat-label">Git providers</div>
-    </div>
-    <div class="stat">
-      <div class="stat-num">8</div>
-      <div class="stat-label">AI hosting options</div>
-    </div>
-    <div class="stat">
-      <div class="stat-num">1</div>
-      <div class="stat-label">YAML block</div>
-    </div>
-    <div class="stat">
-      <div class="stat-num">$0</div>
-      <div class="stat-label">Infrastructure cost</div>
-    </div>
+  <div class="sent">
+    <div><h3>Always sent to your AI provider</h3><p>The pull request title, description and diff.</p></div>
+    <div><h3>Sent only if you turn on file access</h3><p>Files the AI opens or searches in the checkout. It cannot read outside the repository or inside <code>.git</code>.</p></div>
+    <div><h3>Never collected</h3><p>We receive no code, tokens or usage data. The source is public, so your security team can check.</p></div>
   </div>
-</div>
+</div></section>
 
-<!-- ── Features ── -->
-<section id="features">
-  <div class="container">
-    <div class="section-tag">Features</div>
-    <h2>One task.<br />Everything you need.</h2>
-    <p class="sub">Three actions — reviewPR, createPR, commentPR — covering the full pull request lifecycle from your pipeline.</p>
-    <div class="feat-grid">
-      <div class="feat-card">
-        <div class="feat-icon">🔍</div>
-        <h3>AI code review</h3>
-        <p>Claude reads your diff and posts a structured comment on the PR — covering bugs, security issues, performance, and style. Not a general suggestion: a real review.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">�</div>
-        <h3>Inline code suggestions</h3>
-        <p>AI posts findings directly on changed lines with one-click fix suggestions. GitHub displays them as native <code style="font-size:.8em;background:#f1f5f9;padding:2px 5px;border-radius:4px;">```suggestion</code> blocks — developers can commit fixes instantly. Works on all platforms.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">�📂</div>
-        <h3>Per-file mode</h3>
-        <p>Review each changed file individually, then synthesise findings into a consolidated PR assessment. Better signal on large, noisy diffs.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">🌐</div>
-        <h3>Multiple AI providers</h3>
-        <p>Run on Anthropic direct, Azure AI Foundry, Azure OpenAI, AWS Bedrock, Google Vertex AI, Google AI Studio, GitHub Models, or your own LiteLLM proxy. Your infrastructure, your choice.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">🔀</div>
-        <h3>Create pull requests</h3>
-        <p>Open a PR on any git host directly from your pipeline, with optional AI review on creation. Sets output variables for downstream steps.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">📊</div>
-        <h3>Output variables</h3>
-        <p>Expose <code style="font-size:.8em;background:#f1f5f9;padding:2px 5px;border-radius:4px;">ReviewVerdict</code>, <code style="font-size:.8em;background:#f1f5f9;padding:2px 5px;border-radius:4px;">ReviewTotalIssues</code>, and <code style="font-size:.8em;background:#f1f5f9;padding:2px 5px;border-radius:4px;">ReviewSummary</code> for downstream gates and notifications.</p>
-      </div>
-      <div class="feat-card">
-        <div class="feat-icon">💬</div>
-        <h3>Custom comments</h3>
-        <p>Post build results, test coverage, or any markdown content on a PR. Comments are tagged so reviewers know what's human and what's automated.</p>
-      </div>
-    </div>
+<section class="band" id="how"><div class="wrap">
+  <h2>What happens when someone opens a pull request</h2>
+  <div class="dia" id="d-run">
+    <ol class="run">
+      <li style="--c:var(--code)"><h3>A developer opens a pull request</h3><p>Nothing changes in how they work.</p></li>
+      <li style="--c:var(--pipe)"><h3>Your branch policy starts the pipeline</h3><p>The same mechanism that runs your build.</p></li>
+      <li style="--c:var(--pipe)"><h3>The task collects the diff</h3><p>Per-file mode skips lock files and generated code.</p></li>
+      <li style="--c:var(--ai)"><h3>Your AI provider reviews it</h3><p>Bugs, security, performance and style.</p></li>
+      <li style="--c:var(--code)"><h3>Comments land on the pull request</h3><p>A person still decides what to merge.</p></li>
+    </ol>
+    <p class="again">When the developer pushes a fix, steps 2 to 5 run again.</p>
   </div>
-</section>
 
-<!-- ── Providers ── -->
-<section class="bg-off" id="providers">
-  <div class="container">
-    <div class="section-tag">Compatibility</div>
-    <h2>Works with your stack,<br />not against it.</h2>
-    <p class="sub">Connect to any major git host and run the model wherever your team already has credentials.</p>
-    <div class="provider-cols">
-      <div class="provider-col">
-        <h3>Git hosts</h3>
-        <div class="pill-list">
-          <span class="pill">🐙 GitHub (cloud + Enterprise)</span>
-          <span class="pill">🦊 GitLab (cloud + self-hosted)</span>
-          <span class="pill">🪣 Bitbucket Cloud</span>
-          <span class="pill">🏢 Bitbucket Server / DC</span>
-        </div>
+  <h2 style="margin-top:4.5rem">Choose how deep it looks</h2>
+  <p class="lede">The mode decides how many AI calls a pull request gets, and that decides detail and cost. This is the same pull request with five changed files.</p>
+  <div class="dia" id="d-modes">
+    <div class="modes">
+      <div><h3>Standard: 1 call</h3><svg viewBox="0 0 300 186" role="img" aria-label="Five changed files go into one AI call, which produces one summary comment."><path d="M161 86C197.0 86 197.0 86 233 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 154C104.5 154 104.5 86 142 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 120C104.5 120 104.5 86 142 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 86C104.5 86 104.5 86 142 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 52C104.5 52 104.5 86 142 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 18C104.5 18 104.5 86 142 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><rect x="1" y="8" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><rect x="1" y="42" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><rect x="1" y="76" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><rect x="1" y="110" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><rect x="1" y="144" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="150" cy="86" r="11" fill="#6d3bd1"/><rect x="233" y="64.0" width="66" height="44" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/></svg><p>Reads the whole diff at once and posts one summary comment.</p><p class="use">Use it for small pull requests and the lowest cost.</p></div>
+      <div><h3>Per file: 6 calls</h3><svg viewBox="0 0 300 186" role="img" aria-label="Each of the five files gets its own AI call, then one more call writes the summary. The result is comments on the changed lines plus a summary comment."><path d="M205 86C219.0 86 219.0 86 233 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 154C159.5 154 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 154C91.5 154 91.5 154 116 154" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 120C159.5 120 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 120C91.5 120 91.5 120 116 120" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 86C159.5 86 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 86C91.5 86 91.5 86 116 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 52C159.5 52 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 52C91.5 52 91.5 52 116 52" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 18C159.5 18 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 18C91.5 18 91.5 18 116 18" fill="none" stroke="#8b94ab" stroke-width="1.3"/><rect x="1" y="8" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="18" r="8" fill="#6d3bd1"/><rect x="1" y="42" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="52" r="8" fill="#6d3bd1"/><rect x="1" y="76" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="86" r="8" fill="#6d3bd1"/><rect x="1" y="110" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="120" r="8" fill="#6d3bd1"/><rect x="1" y="144" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="154" r="8" fill="#6d3bd1"/><circle cx="196" cy="86" r="9" fill="#6d3bd1"/><rect x="233" y="30.0" width="66" height="20" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/><rect x="233" y="64.0" width="66" height="44" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/><rect x="233" y="122.0" width="66" height="20" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/></svg><p>Reviews each file, then writes a summary. Comments appear on the changed lines.</p><p class="use">Start here.</p></div>
+      <div><h3>Per file with 2 specialists: 11 calls</h3><svg viewBox="0 0 300 186" role="img" aria-label="Each file gets one AI call per specialist, then one more call writes the summary. The result is comments on the changed lines plus a summary comment."><path d="M205 86C219.0 86 219.0 86 233 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 154C159.5 154 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 154C91.5 154 91.5 154 116 154" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 120C159.5 120 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 120C91.5 120 91.5 120 116 120" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 86C159.5 86 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 86C91.5 86 91.5 86 116 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 52C159.5 52 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 52C91.5 52 91.5 52 116 52" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M132 18C159.5 18 159.5 86 187 86" fill="none" stroke="#8b94ab" stroke-width="1.3"/><path d="M67 18C91.5 18 91.5 18 116 18" fill="none" stroke="#8b94ab" stroke-width="1.3"/><rect x="1" y="8" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="11" r="5.5" fill="#6d3bd1"/><circle cx="124" cy="25" r="5.5" fill="#6d3bd1"/><rect x="1" y="42" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="45" r="5.5" fill="#6d3bd1"/><circle cx="124" cy="59" r="5.5" fill="#6d3bd1"/><rect x="1" y="76" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="79" r="5.5" fill="#6d3bd1"/><circle cx="124" cy="93" r="5.5" fill="#6d3bd1"/><rect x="1" y="110" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="113" r="5.5" fill="#6d3bd1"/><circle cx="124" cy="127" r="5.5" fill="#6d3bd1"/><rect x="1" y="144" width="66" height="20" rx="3" fill="#e4f5eb" stroke="#107a42"/><circle cx="124" cy="147" r="5.5" fill="#6d3bd1"/><circle cx="124" cy="161" r="5.5" fill="#6d3bd1"/><circle cx="196" cy="86" r="9" fill="#6d3bd1"/><rect x="233" y="30.0" width="66" height="20" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/><rect x="233" y="64.0" width="66" height="44" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/><rect x="233" y="122.0" width="66" height="20" rx="3" fill="#f1ebfd" stroke="#6d3bd1"/></svg><p>Each file is read by reviewers for security, performance, databases, APIs or accessibility.</p><p class="use">Use it for payments, login and personal data.</p></div>
+    </div>
+    <div class="key"><span><i style="background:var(--code-bg);border:1px solid var(--code)"></i>Changed file</span><span><i style="background:var(--ai);border-radius:50%"></i>AI call</span><span><i style="background:var(--ai-bg);border:1px solid var(--ai)"></i>Comment on the pull request</span></div>
+  </div>
+</div></section>
+
+<section class="band tint" id="setup"><div class="wrap">
+  <h2>Build your pipeline file</h2>
+  <p class="lede">Pick what you use. You get a file to commit and the exact steps to make it run.</p>
+  <div class="build">
+    <form onsubmit="return false">
+      <fieldset><legend>Where is your code?</legend><div class="chips"><button type="button" class="chip" data-set="git" data-val="azure-repos" aria-pressed="true">Azure Repos</button><button type="button" class="chip" data-set="git" data-val="github" aria-pressed="false">GitHub</button><button type="button" class="chip" data-set="git" data-val="gitlab" aria-pressed="false">GitLab</button><button type="button" class="chip" data-set="git" data-val="bitbucket" aria-pressed="false">Bitbucket Cloud</button><button type="button" class="chip" data-set="git" data-val="bitbucket-server" aria-pressed="false">Bitbucket Server</button></div>
+        <label class="check" id="selfhost" hidden><input type="checkbox" id="self"> Our GitLab is self-hosted</label></fieldset>
+      <fieldset><legend>What should it do?</legend><div class="chips"><button type="button" class="chip" data-set="action" data-val="reviewPR" aria-pressed="true">Review pull requests</button><button type="button" class="chip" data-set="action" data-val="createPR" aria-pressed="false">Open a pull request from a branch</button><button type="button" class="chip" data-set="action" data-val="commentPR" aria-pressed="false">Post a comment</button></div></fieldset>
+      <div id="aiopts">
+      <fieldset><legend>Which AI provider?</legend><div class="chips"><button type="button" class="chip" data-set="ai" data-val="anthropic" aria-pressed="true">Anthropic</button><button type="button" class="chip" data-set="ai" data-val="bedrock" aria-pressed="false">AWS Bedrock</button><button type="button" class="chip" data-set="ai" data-val="vertex" aria-pressed="false">Google Vertex AI</button><button type="button" class="chip" data-set="ai" data-val="azure" aria-pressed="false">Azure AI Foundry</button><button type="button" class="chip" data-set="ai" data-val="azure-openai" aria-pressed="false">Azure OpenAI</button><button type="button" class="chip" data-set="ai" data-val="litellm" aria-pressed="false">Your own proxy (LiteLLM)</button><button type="button" class="chip" data-set="ai" data-val="googleai" aria-pressed="false">Google AI Studio</button><button type="button" class="chip" data-set="ai" data-val="githubmodels" aria-pressed="false">GitHub Models</button></div></fieldset>
+      <fieldset><legend>Which model?</legend><div class="chips" id="models"></div><input type="text" id="modeltext" aria-label="Model or deployment name" hidden></fieldset>
+      <fieldset><legend>How deep?</legend><div class="chips"><button type="button" class="chip" data-set="mode" data-val="per-file" aria-pressed="true">Per file</button><button type="button" class="chip" data-set="mode" data-val="skills" aria-pressed="false">Per file with specialists</button><button type="button" class="chip" data-set="mode" data-val="standard" aria-pressed="false">Standard</button></div></fieldset>
+      <label class="lab" for="ctx">What should reviewers focus on? (optional)</label><input type="text" id="ctx" placeholder="This service handles card payments. Flag anything that logs customer data.">
       </div>
-      <div class="provider-col">
-        <h3>AI providers</h3>
-        <div class="pill-list">
-          <span class="pill">🟠 Anthropic (direct API)</span>
-          <span class="pill">☁️ Azure AI Foundry</span>
-          <span class="pill">🔷 Azure OpenAI Service</span>
-          <span class="pill">🟡 AWS Bedrock</span>
-          <span class="pill">🔵 Google Vertex AI</span>
-          <span class="pill">🌟 Google AI Studio</span>
-          <span class="pill">🐙 GitHub Models</span>
-          <span class="pill">⚡ LiteLLM proxy</span>
-        </div>
-      </div>
-      <div class="provider-col">
-        <h3>Claude models</h3>
-        <div class="pill-list">
-          <span class="pill">🚀 Haiku — fast, cost-effective</span>
-          <span class="pill">⚖️ Sonnet — recommended default</span>
-          <span class="pill">🔬 Opus — deepest analysis</span>
-        </div>
-      </div>
+    </form>
+    <div>
+      <div class="yaml"><div class="yaml-top"><span>ai-review.yml</span><button type="button" class="btn small" id="copy">Copy</button></div><pre id="yaml" tabindex="0" aria-label="Generated pipeline file"></pre></div>
+      <h3 style="margin-top:1.8rem">Then make it run</h3>
+      <ol class="next" id="next"></ol>
     </div>
   </div>
-</section>
+  <noscript><p>The builder needs JavaScript. Ready-made files are in the <a href="https://github.com/subzone/ad-ai-pr-reviewer/tree/main/examples">examples folder</a>.</p></noscript>
+</div></section>
 
-<!-- ── How it works ── -->
-<section>
-  <div class="container">
-    <div class="section-tag">How it works</div>
-    <h2>Three steps.<br />No infrastructure.</h2>
-    <p class="sub" style="margin-bottom:2.5rem;">Add the task to any existing pipeline and it just works.</p>
-    <div class="steps">
-      <div class="step">
-        <div class="step-num">1</div>
-        <h3>Store your secrets once</h3>
-        <p>Add your git host token and AI provider credentials to an Azure DevOps variable group. Mark them as secret. Done.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">2</div>
-        <h3>Drop the task in your pipeline</h3>
-        <p>Add <code style="font-size:.8em;background:#f1f5f9;padding:2px 5px;border-radius:4px;">AiPrReviewer@1</code> to your YAML, set your provider, repository, and PR number. That's it.</p>
-      </div>
-      <div class="step">
-        <div class="step-num">3</div>
-        <h3>Open a PR, get a review</h3>
-        <p>The pipeline fetches the diff, sends it to Claude, and posts a structured review comment on your PR automatically.</p>
-      </div>
+<section class="band" id="cost"><div class="wrap">
+  <h2>Estimate what you will pay your AI provider</h2>
+  <p class="lede">The extension is free. You pay for AI usage, which grows with pull requests, not with people.</p>
+  <div class="cost">
+    <form onsubmit="return false">
+      <div class="slide"><label for="prs">Pull requests a month <output id="prs-o"></output></label><input type="range" id="prs" min="10" max="1000" step="10" value="100"></div>
+      <div class="slide"><label for="files">Files in each <output id="files-o"></output></label><input type="range" id="files" min="1" max="10" value="5"></div>
+      <div class="slide"><label for="lines">Changed lines in each <output id="lines-o"></output></label><input type="range" id="lines" min="20" max="1000" step="20" value="300"></div>
+      <fieldset><legend>Depth</legend><div class="chips"><button type="button" class="chip" data-set="cmode" data-val="per-file" aria-pressed="true">Per file</button><button type="button" class="chip" data-set="cmode" data-val="skills" aria-pressed="false">2 specialists</button><button type="button" class="chip" data-set="cmode" data-val="standard" aria-pressed="false">Standard</button></div></fieldset>
+      <div class="slide"><label for="devs">Developers <output id="devs-o"></output></label><input type="range" id="devs" min="1" max="100" value="10"></div>
+      <div class="slide"><label for="seat">Per-seat tool to compare <output id="seat-o"></output></label><input type="range" id="seat" min="5" max="60" value="25"></div>
+    </form>
+    <div id="d-cost">
+      <h3 id="costhead" aria-live="polite"></h3>
+      <div class="bars" id="bars" style="margin:1.2rem 0 1.4rem"></div>
+      <p class="caption">Estimate, in US dollars a month. Based on this extension’s real prompt sizes, about 12 tokens per changed line, 400 output tokens per AI call, and Anthropic list prices in December 2026. Build agent time is not included. Each push reviews again, so count pushes, not only pull requests. After a run, <code>ReviewEstimatedCost</code> gives you the figure for that review.</p>
+      <details style="margin-top:1rem"><summary>Show the numbers</summary><div class="tablewrap"><table><thead><tr><th>Model</th><th class="num">Input tokens per review</th><th class="num">Output tokens per review</th><th class="num">Per review</th><th class="num">Per month</th></tr></thead><tbody id="costtable"></tbody></table></div></details>
     </div>
   </div>
-</section>
+</div></section>
 
-<!-- ── In Action ── -->
-<section id="in-action">
-  <div class="container">
-    <div class="section-tag">In Action</div>
-    <h2>Real reviews,<br />posted inline.</h2>
-    <p class="sub">AI findings appear directly on changed lines in your pull request — with one-click fix suggestions developers can commit instantly.</p>
-    <div class="screenshots-grid">
-
-      <div class="screenshot-card">
-        <img src="images/screenshot-security-inline.png"
-             alt="AI Review HIGH security finding with suggested fix" loading="lazy" />
-        <div class="screenshot-caption">
-          <strong>🔒 HIGH · Security</strong> — Placeholder bundle ID detected in a production Terraform config. AI identifies the exact line and provides a runnable AWS CLI command to resolve it.
-        </div>
-      </div>
-
-      <div class="screenshot-card">
-        <img src="images/screenshot-bestpractice-inline.png"
-             alt="AI Review INFO best practice finding" loading="lazy" />
-        <div class="screenshot-caption">
-          <strong>📋 INFO · Best Practice</strong> — Backend config flags mismatch detected between code comments and the CI/CD pipeline. Suggests adding all required flags before merge.
-        </div>
-      </div>
-
-      <div class="screenshot-card">
-        <img src="images/screenshot-medium-inline.png"
-             alt="AI Review MEDIUM best practice finding on diff line" loading="lazy" />
-        <div class="screenshot-caption">
-          <strong>💡 MEDIUM · Best Practice</strong> — HIPAA log retention below recommended value. Posted inline on the exact changed line with context-aware reasoning.
-        </div>
-      </div>
-
-      <div class="screenshot-card">
-        <img src="images/screenshot-bug-inline.png"
-             alt="AI Review HIGH bug - runtime panic risk" loading="lazy" />
-        <div class="screenshot-caption">
-          <strong>🐛 HIGH · Bug</strong> — Runtime panic risk from missing bounds check in Terraform module. AI provides a complete precondition block as a suggested fix.
-        </div>
-      </div>
-
-    </div>
+<section class="band tint" id="questions"><div class="wrap">
+  <h2>What your team will ask</h2>
+  <div class="qa">
+    <details open><summary>Does it replace human review?</summary><p>No. It catches some problems before a colleague looks, and it can miss problems or be wrong. Keep a person as the approver.</p></details>
+    <details><summary>Can we block merges on its verdict?</summary><p>We advise against it today. The verdict is read from the AI’s summary text, so treat it as a signal. Start with an optional policy.</p></details>
+    <details><summary>Can a malicious pull request trick it?</summary><p>Text in a pull request can influence any AI reviewer, so its verdict is not a security control. File access is off by default. When it is on, the AI can only read and search the checkout: it cannot run commands, and its path to files outside the repository is blocked. Leave it off for outside contributors.</p></details>
+    <details><summary>Does the AI provider train on our code?</summary><p>That depends on your agreement with the provider. If you need the request to stay in your own cloud account, use Bedrock, Vertex AI or Azure AI Foundry.</p></details>
+    <details><summary>What access does it need?</summary><p>On Azure Repos: the pipeline’s own identity, with permission to read the repository and contribute to pull requests. No personal access token. Other git hosts need a token stored as a secret variable.</p></details>
+    <details><summary>What are the limits on size?</summary><p>By default it reviews up to 10 files and reads 500 diff lines in standard mode, or about 166 lines per file in per-file mode. Raise <code>aiMaxFiles</code> and <code>aiMaxDiffLines</code> for larger pull requests.</p></details>
+    <details><summary>Is there support?</summary><p>It is an open source project under the MIT license. Ask questions and report problems in <a href="https://github.com/subzone/ad-ai-pr-reviewer/issues">GitHub issues</a>.</p></details>
   </div>
-</section>
+</div></section>
 
-<!-- ── Configurator ── -->
-<section id="configurator" class="bg-off">
-  <div class="container">
-    <div class="section-tag">Pipeline Configurator</div>
-    <h2>Build your pipeline YAML.<br />No guessing.</h2>
-    <p class="sub">Pick your providers, action, and options — get a ready-to-paste snippet.</p>
-
-    <div class="configurator">
-
-      <!-- Form -->
-      <div class="cfg-form">
-
-        <div class="cfg-group">
-          <label>Action</label>
-          <div class="cfg-opts">
-            <button class="cfg-opt on" onclick="pick('action','reviewPR',this)">Review PR</button>
-            <button class="cfg-opt" onclick="pick('action','createPR',this)">Create PR</button>
-            <button class="cfg-opt" onclick="pick('action','commentPR',this)">Post Comment</button>
-          </div>
-        </div>
-
-        <div class="cfg-group">
-          <label>Git host</label>
-          <div class="cfg-opts">
-            <button class="cfg-opt on" onclick="pick('git','github',this)">GitHub</button>
-            <button class="cfg-opt" onclick="pick('git','gitlab',this)">GitLab</button>
-            <button class="cfg-opt" onclick="pick('git','gitlab-self',this)">GitLab self-hosted</button>
-            <button class="cfg-opt" onclick="pick('git','bitbucket',this)">Bitbucket Cloud</button>
-            <button class="cfg-opt" onclick="pick('git','bitbucket-server',this)">Bitbucket Server</button>
-          </div>
-        </div>
-
-        <div id="cfg-ai-section">
-
-          <div class="cfg-group">
-            <label>AI provider</label>
-            <div class="cfg-opts">
-              <button class="cfg-opt on" onclick="pick('aiProvider','anthropic',this)">Anthropic</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','azure',this)">Azure AI Foundry</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','azure-openai',this)">Azure OpenAI</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','bedrock',this)">AWS Bedrock</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','vertex',this)">Google Vertex</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','googleai',this)">Google AI Studio</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','githubmodels',this)">GitHub Models</button>
-              <button class="cfg-opt" onclick="pick('aiProvider','litellm',this)">LiteLLM</button>
-            </div>
-          </div>
-
-          <div class="cfg-group">
-            <label>Model</label>
-            <div class="cfg-opts" id="opts-model"></div>
-            <input class="cfg-input" id="cfg-model-input" type="text"
-              style="display:none;margin-top:.5rem"
-              oninput="cfg.model=this.value;renderYaml()" />
-          </div>
-
-          <div id="cfg-cost-estimate"></div>
-
-          <div class="cfg-group">
-            <label>Review mode</label>
-            <div class="cfg-opts">
-              <button class="cfg-opt on" onclick="pick('reviewMode','standard',this)">Standard — whole diff</button>
-              <button class="cfg-opt" onclick="pick('reviewMode','per-file',this)">Per-file + synthesis</button>
-            </div>
-          </div>
-
-          <div class="cfg-group" id="cfg-inline-group">
-            <label>Inline diff comments</label>
-            <label class="cfg-toggle-row">
-              <input type="checkbox" id="cfg-inline-enabled" checked
-                onchange="cfg.inlineComments=this.checked;renderYaml()">
-              Post findings directly on changed lines
-            </label>
-            <p style="font-size:0.78rem;color:var(--muted);margin-top:.4rem;line-height:1.5">
-              AI comments appear as native inline review comments with one-click <code style="font-size:.8em;background:#f1f5f9;padding:1px 4px;border-radius:3px">```suggestion</code> fix blocks. Supported on GitHub, GitLab, and Bitbucket.
-            </p>
-          </div>
-
-          <div class="cfg-group" id="cfg-skills-group" style="display:none">
-            <label style="display:flex;align-items:center;gap:10px">
-              <span style="display:flex;align-items:center;gap:8px">
-                🎯 Specialized Skills 
-                <span style="background:#059669;color:#fff;font-size:0.65rem;padding:2px 6px;border-radius:4px;font-weight:700">NEW</span>
-              </span>
-              <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--muted)">(requires per-file mode)</span>
-            </label>
-            
-            <div style="margin-bottom:1rem">
-              <label style="display:flex;align-items:center;gap:8px;font-size:0.875rem;font-weight:500;cursor:pointer">
-                <input type="checkbox" id="cfg-skills-enabled" onchange="toggleSkills(this.checked)" 
-                  style="width:16px;height:16px;cursor:pointer">
-                Enable specialized review skills
-              </label>
-            </div>
-
-            <div id="cfg-skills-options" style="display:none">
-              <div style="margin-bottom:0.75rem">
-                <label style="display:flex;align-items:center;gap:8px;font-size:0.875rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" id="cfg-skills-auto" checked onchange="cfg.skillsAuto=this.checked;renderYaml()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  Auto-detect relevant skills (recommended)
-                </label>
-              </div>
-
-              <div style="margin-left:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0.5rem">
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" class="skill-check" value="security" checked onchange="updateSkills()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  🔒 Security
-                </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" class="skill-check" value="performance" checked onchange="updateSkills()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  ⚡ Performance
-                </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" class="skill-check" value="database" onchange="updateSkills()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  🗄️ Database
-                </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" class="skill-check" value="api" onchange="updateSkills()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  🔌 API Design
-                </label>
-                <label style="display:flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:400;cursor:pointer">
-                  <input type="checkbox" class="skill-check" value="accessibility" onchange="updateSkills()"
-                    style="width:14px;height:14px;cursor:pointer">
-                  ♿ Accessibility
-                </label>
-              </div>
-
-              <div style="margin-top:1rem;padding:0.75rem;background:rgba(249,115,22,0.08);border-radius:8px;border:1px solid rgba(249,115,22,0.2);font-size:0.8rem;line-height:1.5">
-                <strong style="color:var(--orange)">💡 Cost Impact:</strong> Skills increase token usage but provide specialized expertise.
-                <a href="docs/USER_GUIDE_SKILLS.md#cost-impact" style="color:var(--orange);text-decoration:underline;margin-left:4px">Learn more</a>
-              </div>
-            </div>
-          </div>
-
-          <div class="cfg-group">
-            <label>Review context <span style="font-weight:400;text-transform:none;letter-spacing:0">(optional)</span></label>
-            <input class="cfg-input" id="cfg-context" type="text"
-              placeholder='e.g. Focus on security issues'
-              oninput="cfg.reviewContext=this.value;renderYaml()" />
-          </div>
-
-          <div class="cfg-group">
-            <label>Max diff lines <span style="font-weight:400;text-transform:none;letter-spacing:0">(default 500)</span></label>
-            <input class="cfg-input" id="cfg-maxdiff" type="number" value="500" min="50" max="5000"
-              oninput="cfg.maxDiff=this.value;renderYaml()" style="max-width:110px" />
-          </div>
-
-        </div><!-- /cfg-ai-section -->
-
-      </div><!-- /cfg-form -->
-
-      <!-- Output -->
-      <div class="cfg-output">
-        <div class="cfg-output-bar">
-          <span>pipeline.yml</span>
-          <button class="cfg-copy" id="cfg-copy-btn" onclick="copyYaml()">Copy</button>
-        </div>
-        <pre id="cfg-yaml-display"></pre>
-        <textarea id="cfg-yaml-plain" style="position:absolute;left:-9999px" aria-hidden="true"></textarea>
-      </div>
-
-    </div>
+<section class="band" id="next-up"><div class="wrap">
+  <h2>Being explored: fixes as pull requests</h2>
+  <p class="lede">Not available yet. The idea is that a confirmed finding becomes a small pull request that your team reviews like any other. Nothing would merge by itself.</p>
+  <div class="fixflow" id="d-fix">
+    <div class="node ai"><b>Finding</b><span>With exact replacement code</span></div><div class="arrow" aria-hidden="true"></div>
+    <div class="node pipe"><b>Fix branch</b><span>Created by your pipeline</span></div><div class="arrow" aria-hidden="true"></div>
+    <div class="node pipe"><b>Your build and tests</b><span>Must pass first</span></div><div class="arrow" aria-hidden="true"></div>
+    <div class="node code"><b>New pull request</b><span>A person approves it</span></div>
   </div>
-</section>
-
-<!-- ── Model Selection & Costs ── -->
-<section id="models">
-  <div class="container">
-    <div class="section-tag">Model Selection Guide</div>
-    <h2>Choose the right AI model<br />for your scenario.</h2>
-    <p class="sub">Different teams have different needs. Find your perfect match based on budget, quality, and scale.</p>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:2rem;margin-top:3rem">
-
-      <!-- Production -->
-      <div style="background:#fff;border-radius:12px;padding:2rem;border:2px solid #e2e8f0;transition:all .2s" onmouseover="this.style.borderColor='#f97316'" onmouseout="this.style.borderColor='#e2e8f0'">
-        <div style="font-size:2rem;margin-bottom:1rem">🏆</div>
-        <h3 style="margin-bottom:0.5rem;font-size:1.25rem">Production Deployments</h3>
-        <p style="color:#64748b;font-size:0.9rem;margin-bottom:1.5rem">Security-critical code, high confidence needed</p>
-        
-        <div style="background:#f8fafc;padding:1rem;border-radius:8px;margin-bottom:1rem">
-          <div style="font-weight:700;color:#f97316;font-size:1.1rem">Claude Sonnet 4</div>
-          <div style="color:#64748b;font-size:0.85rem;margin-top:0.25rem">⭐⭐⭐⭐⭐ Quality</div>
-        </div>
-        
-        <div style="font-size:0.85rem;line-height:1.7;color:#64748b">
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Cost/month:</span>
-            <strong style="color:#0f172a">$140</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Context:</span>
-            <strong style="color:#0f172a">200K tokens</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between">
-            <span>PRs/month:</span>
-            <strong style="color:#0f172a">100</strong>
-          </div>
-        </div>
-        
-        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #e2e8f0">
-          <div style="font-size:0.8rem;color:#059669;font-weight:600;margin-bottom:0.5rem">✓ Best for</div>
-          <ul style="font-size:0.8rem;color:#64748b;line-height:1.6;padding-left:1.2rem;margin:0">
-            <li>Main branch deployments</li>
-            <li>Auth & payment code</li>
-            <li>Compliance reviews</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- High Volume -->
-      <div style="background:#fff;border-radius:12px;padding:2rem;border:2px solid #e2e8f0;transition:all .2s" onmouseover="this.style.borderColor='#f97316'" onmouseout="this.style.borderColor='#e2e8f0'">
-        <div style="font-size:2rem;margin-bottom:1rem">💰</div>
-        <h3 style="margin-bottom:0.5rem;font-size:1.25rem">High-Volume Teams</h3>
-        <p style="color:#64748b;font-size:0.9rem;margin-bottom:1.5rem">200+ PRs/month, cost-conscious</p>
-        
-        <div style="background:#f8fafc;padding:1rem;border-radius:8px;margin-bottom:1rem">
-          <div style="font-weight:700;color:#f97316;font-size:1.1rem">GPT-4o</div>
-          <div style="color:#64748b;font-size:0.85rem;margin-top:0.25rem">⭐⭐⭐⭐½ Quality</div>
-        </div>
-        
-        <div style="font-size:0.85rem;line-height:1.7;color:#64748b">
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Cost/month:</span>
-            <strong style="color:#059669">$98</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Context:</span>
-            <strong style="color:#0f172a">128K tokens</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between">
-            <span>Savings:</span>
-            <strong style="color:#059669">30% cheaper</strong>
-          </div>
-        </div>
-        
-        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #e2e8f0">
-          <div style="font-size:0.8rem;color:#059669;font-weight:600;margin-bottom:0.5rem">✓ Best for</div>
-          <ul style="font-size:0.8rem;color:#64748b;line-height:1.6;padding-left:1.2rem;margin:0">
-            <li>Feature branches</li>
-            <li>Regular PRs</li>
-            <li>90-95% Claude quality</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Large PRs -->
-      <div style="background:#fff;border-radius:12px;padding:2rem;border:2px solid #e2e8f0;transition:all .2s" onmouseover="this.style.borderColor='#f97316'" onmouseout="this.style.borderColor='#e2e8f0'">
-        <div style="font-size:2rem;margin-bottom:1rem">🚀</div>
-        <h3 style="margin-bottom:0.5rem;font-size:1.25rem">Large PRs & Monorepos</h3>
-        <p style="color:#64748b;font-size:0.9rem;margin-bottom:1.5rem">1,000+ line PRs, architecture changes</p>
-        
-        <div style="background:#f8fafc;padding:1rem;border-radius:8px;margin-bottom:1rem">
-          <div style="font-weight:700;color:#f97316;font-size:1.1rem">Gemini 1.5 Pro</div>
-          <div style="color:#64748b;font-size:0.85rem;margin-top:0.25rem">⭐⭐⭐⭐ Quality</div>
-        </div>
-        
-        <div style="font-size:0.85rem;line-height:1.7;color:#64748b">
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Cost/month:</span>
-            <strong style="color:#059669">$49</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Context:</span>
-            <strong style="color:#7c3aed">2M tokens 🔥</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between">
-            <span>Savings:</span>
-            <strong style="color:#059669">65% cheaper</strong>
-          </div>
-        </div>
-        
-        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #e2e8f0">
-          <div style="font-size:0.8rem;color:#059669;font-weight:600;margin-bottom:0.5rem">✓ Best for</div>
-          <ul style="font-size:0.8rem;color:#64748b;line-height:1.6;padding-left:1.2rem;margin:0">
-            <li>Massive refactors</li>
-            <li>10,000+ line PRs</li>
-            <li>Cross-file reasoning</li>
-          </ul>
-        </div>
-      </div>
-
-      <!-- Draft PRs -->
-      <div style="background:#fff;border-radius:12px;padding:2rem;border:2px solid #e2e8f0;transition:all .2s" onmouseover="this.style.borderColor='#f97316'" onmouseout="this.style.borderColor='#e2e8f0'">
-        <div style="font-size:2rem;margin-bottom:1rem">⚡</div>
-        <h3 style="margin-bottom:0.5rem;font-size:1.25rem">Draft/WIP PRs</h3>
-        <p style="color:#64748b;font-size:0.9rem;margin-bottom:1.5rem">Pre-review filtering, high volume</p>
-        
-        <div style="background:#f8fafc;padding:1rem;border-radius:8px;margin-bottom:1rem">
-          <div style="font-weight:700;color:#f97316;font-size:1.1rem">Gemini 1.5 Flash</div>
-          <div style="color:#64748b;font-size:0.85rem;margin-top:0.25rem">⭐⭐⭐½ Quality</div>
-        </div>
-        
-        <div style="font-size:0.85rem;line-height:1.7;color:#64748b">
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Cost/month:</span>
-            <strong style="color:#059669">$3</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
-            <span>Context:</span>
-            <strong style="color:#0f172a">1M tokens</strong>
-          </div>
-          <div style="display:flex;justify-content:space-between">
-            <span>Savings:</span>
-            <strong style="color:#059669">98% cheaper</strong>
-          </div>
-        </div>
-        
-        <div style="margin-top:1.5rem;padding-top:1.5rem;border-top:1px solid #e2e8f0">
-          <div style="font-size:0.8rem;color:#059669;font-weight:600;margin-bottom:0.5rem">✓ Best for</div>
-          <ul style="font-size:0.8rem;color:#64748b;line-height:1.6;padding-left:1.2rem;margin:0">
-            <li>Draft pull requests</li>
-            <li>Quick feedback</li>
-            <li>Speed > thoroughness</li>
-          </ul>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Cost Comparison Table -->
-    <div style="margin-top:4rem;background:#fff;border-radius:12px;padding:2.5rem;border:2px solid #e2e8f0">
-      <h3 style="text-align:center;margin-bottom:2rem;font-size:1.5rem">💵 Cost Comparison (100 PRs/month)</h3>
-      
-      <div style="overflow-x:auto">
-        <table style="width:100%;border-collapse:collapse;font-size:0.9rem">
-          <thead>
-            <tr style="background:#f8fafc">
-              <th style="padding:1rem;text-align:left;border-bottom:2px solid #e2e8f0">Model</th>
-              <th style="padding:1rem;text-align:center;border-bottom:2px solid #e2e8f0">Context</th>
-              <th style="padding:1rem;text-align:center;border-bottom:2px solid #e2e8f0">Quality</th>
-              <th style="padding:1rem;text-align:center;border-bottom:2px solid #e2e8f0">Small PRs<br/><span style="font-weight:400;font-size:0.8rem">(5 files)</span></th>
-              <th style="padding:1rem;text-align:center;border-bottom:2px solid #e2e8f0">Medium PRs<br/><span style="font-weight:400;font-size:0.8rem">(10 files)</span></th>
-              <th style="padding:1rem;text-align:center;border-bottom:2px solid #e2e8f0">Large PRs<br/><span style="font-weight:400;font-size:0.8rem">(20 files)</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td style="padding:1rem;border-bottom:1px solid #e2e8f0"><strong>Claude Sonnet 4</strong> <span style="color:#f97316;font-size:0.75rem">DEFAULT</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">200K</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">⭐⭐⭐⭐⭐</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">$105</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">$140</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">$280</td>
-            </tr>
-            <tr style="background:#f8fafc">
-              <td style="padding:1rem;border-bottom:1px solid #e2e8f0"><strong>GPT-4o</strong></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">128K</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">⭐⭐⭐⭐½</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$72</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$98</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$196</span></td>
-            </tr>
-            <tr>
-              <td style="padding:1rem;border-bottom:1px solid #e2e8f0"><strong>Gemini 1.5 Pro</strong> <span style="color:#7c3aed;font-size:0.75rem">2M CONTEXT</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><strong style="color:#7c3aed">2M</strong></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">⭐⭐⭐⭐</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$36</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$49</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669">$98</span></td>
-            </tr>
-            <tr style="background:#f8fafc">
-              <td style="padding:1rem;border-bottom:1px solid #e2e8f0"><strong>Gemini 1.5 Flash</strong></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">1M</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0">⭐⭐⭐½</td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669;font-weight:700">$2</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669;font-weight:700">$3</span></td>
-              <td style="padding:1rem;text-align:center;border-bottom:1px solid #e2e8f0"><span style="color:#059669;font-weight:700">$6</span></td>
-            </tr>
-            <tr>
-              <td style="padding:1rem"><strong>DeepSeek V3</strong></td>
-              <td style="padding:1rem;text-align:center">64K</td>
-              <td style="padding:1rem;text-align:center">⭐⭐⭐⭐</td>
-              <td style="padding:1rem;text-align:center"><span style="color:#059669">$7</span></td>
-              <td style="padding:1rem;text-align:center"><span style="color:#059669">$10</span></td>
-              <td style="padding:1rem;text-align:center"><span style="color:#059669">$20</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div style="margin-top:2rem;padding:1.5rem;background:#fffbeb;border-radius:8px;border:1px solid #fde047">
-        <div style="font-weight:700;color:#ca8a04;margin-bottom:0.5rem">💡 Pro Tip: Hybrid Strategy</div>
-        <p style="font-size:0.9rem;color:#854d0e;margin:0">Use Claude Sonnet for main branch (security-critical) and GPT-4o for feature branches. Save 50% while maintaining quality where it matters.</p>
-      </div>
-    </div>
-
-    <!-- CTA -->
-    <div style="text-align:center;margin-top:3rem">
-      <a href="docs/MODEL_COMPARISON.md" class="btn btn-primary" style="display:inline-flex;gap:8px;align-items:center;text-decoration:none">
-        📊 Full Model Comparison Guide
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0L6.59 1.41 12.17 7H0v2h12.17l-5.58 5.59L8 16l8-8z"/></svg>
-      </a>
-      <p style="margin-top:1rem;font-size:0.875rem;color:#64748b">
-        Detailed analysis, real-world examples, migration guides & more
-      </p>
-    </div>
-
-  </div>
-</section>
-
-<!-- ── Code examples ── -->
-<section class="bg-off" id="examples">
-  <div class="container">
-    <div class="section-tag">Examples</div>
-    <h2>Copy. Change the repo name.<br />You're done.</h2>
-    <p class="sub">Ready-to-use YAML for every provider combination.</p>
-
-    <div class="code-wrapper">
-      <div class="code-tabs">
-        <div class="code-tab active" onclick="showTab('github', this)">GitHub</div>
-        <div class="code-tab" onclick="showTab('gitlab', this)">GitLab</div>
-        <div class="code-tab" onclick="showTab('bitbucket', this)">Bitbucket</div>
-        <div class="code-tab" onclick="showTab('azure', this)">Azure AI Foundry</div>
-        <div class="code-tab" onclick="showTab('azure-openai', this)">Azure OpenAI</div>
-        <div class="code-tab" onclick="showTab('bedrock', this)">AWS Bedrock</div>
-        <div class="code-tab" onclick="showTab('googleai', this)">Google AI Studio</div>
-        <div class="code-tab" onclick="showTab('githubmodels', this)">GitHub Models</div>
-      </div>
-
-      <div class="code-block active" id="tab-github">
-<pre><span class="kw">trigger</span>: none
-
-<span class="kw">pr</span>:
-  <span class="kw">branches</span>:
-    <span class="kw">include</span>: <span class="val">[main]</span>
-
-<span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># GITHUB_PAT + ANTHROPIC_API_KEY</span>
-
-<span class="kw">pool</span>:
-  <span class="kw">vmImage</span>: <span class="val">ubuntu-latest</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">github</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">myorg/myrepo</span>   <span class="cmt"># ← change this</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(ANTHROPIC_API_KEY)</span>
-    <span class="kw">aiModel</span>:     <span class="val">claude-sonnet-4-6</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-gitlab">
-<pre><span class="kw">trigger</span>: none
-
-<span class="kw">pr</span>:
-  <span class="kw">branches</span>:
-    <span class="kw">include</span>: <span class="val">[main]</span>
-
-<span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># GITLAB_PAT + ANTHROPIC_API_KEY</span>
-
-<span class="kw">pool</span>:
-  <span class="key">vmImage</span>: <span class="val">ubuntu-latest</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">gitlab</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITLAB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">mygroup/myproject</span>   <span class="cmt"># ← change this</span>
-    <span class="cmt">    # serverUrl: https://gitlab.mycompany.com  # self-hosted only</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(ANTHROPIC_API_KEY)</span>
-    <span class="kw">aiModel</span>:     <span class="val">claude-sonnet-4-6</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-bitbucket">
-<pre><span class="kw">trigger</span>: none
-
-<span class="kw">pr</span>:
-  <span class="kw">branches</span>:
-    <span class="kw">include</span>: <span class="val">[main]</span>
-
-<span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># BITBUCKET_USERNAME + BITBUCKET_APP_PASSWORD + ANTHROPIC_API_KEY</span>
-
-<span class="kw">pool</span>:
-  <span class="kw">vmImage</span>: <span class="val">ubuntu-latest</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">bitbucket</span>
-    <span class="kw">accessToken</span>: <span class="var">$(BITBUCKET_USERNAME)</span>:<span class="var">$(BITBUCKET_APP_PASSWORD)</span>
-    <span class="kw">repository</span>:  <span class="val">myworkspace/myrepo</span>   <span class="cmt"># ← change this</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(ANTHROPIC_API_KEY)</span>
-    <span class="kw">aiModel</span>:     <span class="val">claude-sonnet-4-6</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-azure">
-<pre><span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">github</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">myorg/myrepo</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiProvider</span>:  <span class="val">azure</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(AZURE_AI_API_KEY)</span>
-    <span class="kw">aiBaseUrl</span>:   <span class="var">$(AZURE_AI_ENDPOINT)</span>   <span class="cmt"># https://&lt;resource&gt;.services.ai.azure.com/models</span>
-    <span class="kw">aiModel</span>:     <span class="val">claude-sonnet-4-6</span>       <span class="cmt"># your deployment name</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-bedrock">
-<pre><span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:           <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:         <span class="val">github</span>
-    <span class="kw">accessToken</span>:      <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:       <span class="val">myorg/myrepo</span>
-    <span class="kw">prNumber</span>:         <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>:   <span class="val">true</span>
-    <span class="kw">aiProvider</span>:       <span class="val">bedrock</span>
-    <span class="kw">awsRegion</span>:        <span class="val">us-east-1</span>
-    <span class="kw">awsAccessKeyId</span>:     <span class="var">$(AWS_ACCESS_KEY_ID)</span>      <span class="cmt"># omit to use IAM role</span>
-    <span class="kw">awsSecretAccessKey</span>: <span class="var">$(AWS_SECRET_ACCESS_KEY)</span>  <span class="cmt"># omit to use IAM role</span>
-    <span class="kw">aiModel</span>:          <span class="val">anthropic.claude-3-5-sonnet-20241022-v2:0</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-azure-openai">
-<pre><span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># GITHUB_PAT + AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">github</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">myorg/myrepo</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiProvider</span>:  <span class="val">azure-openai</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(AZURE_OPENAI_API_KEY)</span>
-    <span class="kw">aiBaseUrl</span>:   <span class="var">$(AZURE_OPENAI_ENDPOINT)</span>   <span class="cmt"># https://&lt;resource&gt;.openai.azure.com</span>
-    <span class="kw">aiModel</span>:     <span class="val">gpt-4o</span>                    <span class="cmt"># your deployment name</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-googleai">
-<pre><span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># GITHUB_PAT + GOOGLE_AI_API_KEY</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">github</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">myorg/myrepo</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiProvider</span>:  <span class="val">googleai</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(GOOGLE_AI_API_KEY)</span>       <span class="cmt"># from aistudio.google.com</span>
-    <span class="kw">aiModel</span>:     <span class="val">gemini-2.0-flash</span></pre>
-      </div>
-
-      <div class="code-block" id="tab-githubmodels">
-<pre><span class="kw">variables</span>:
-- <span class="kw">group</span>: <span class="val">ai-reviewer-secrets</span>   <span class="cmt"># GITHUB_PAT + GITHUB_MODELS_TOKEN</span>
-
-<span class="kw">steps</span>:
-- <span class="kw">task</span>: <span class="val">AiPrReviewer@1</span>
-  <span class="kw">inputs</span>:
-    <span class="kw">action</span>:      <span class="val">reviewPR</span>
-    <span class="kw">provider</span>:    <span class="val">github</span>
-    <span class="kw">accessToken</span>: <span class="var">$(GITHUB_PAT)</span>
-    <span class="kw">repository</span>:  <span class="val">myorg/myrepo</span>
-    <span class="kw">prNumber</span>:    <span class="var">$(System.PullRequest.PullRequestNumber)</span>
-    <span class="kw">enableAiReview</span>: <span class="val">true</span>
-    <span class="kw">aiProvider</span>:  <span class="val">githubmodels</span>
-    <span class="kw">aiApiKey</span>:    <span class="var">$(GITHUB_MODELS_TOKEN)</span>     <span class="cmt"># GitHub PAT with models:read scope</span>
-    <span class="kw">aiModel</span>:     <span class="val">gpt-4o</span></pre>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── Output vars ── -->
-<section>
-  <div class="container">
-    <div class="section-tag">Output variables</div>
-    <h2>Use review results<br />in downstream steps.</h2>
-    <p class="sub">Gate deployments, trigger Slack alerts, or log verdicts — all from the same pipeline.</p>
-    <div class="vars-grid">
-      <div class="var-card">
-        <div class="var-name">PrUrl</div>
-        <p>Full URL to the pull request</p>
-      </div>
-      <div class="var-card">
-        <div class="var-name">PrNumber</div>
-        <p>Numeric PR / MR identifier</p>
-      </div>
-      <div class="var-card">
-        <div class="var-name">ReviewVerdict</div>
-        <p><code style="font-size:.8em">lgtm</code> · <code style="font-size:.8em">needs-work</code> · <code style="font-size:.8em">critical</code></p>
-      </div>
-      <div class="var-card">
-        <div class="var-name">ReviewTotalIssues</div>
-        <p>Number of issues Claude found</p>
-      </div>
-      <div class="var-card">
-        <div class="var-name">ReviewSummary</div>
-        <p>One-line summary from the review</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- ── CTA ── -->
-<section class="bg-off">
-  <div class="container">
-    <div class="cta-banner">
-      <h2>Start reviewing smarter.</h2>
-      <p>Free to install. Runs on your existing Azure DevOps organisation. No new infrastructure.</p>
-      <a class="btn-hero-primary" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer" target="_blank">
-        Install free from Marketplace
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- ── Footer ── -->
-<footer>
-  <span>Built by <a href="https://github.com/subzone" target="_blank" style="color:var(--orange)">subzone</a> · MIT License</span>
-  <div class="footer-links">
-    <a href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer" target="_blank">Marketplace</a>
-    <a href="https://github.com/subzone/ad-ai-pr-reviewer" target="_blank">GitHub</a>
-    <a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md" target="_blank">User Guide</a>
-    <a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/TROUBLESHOOTING.md" target="_blank">Troubleshooting</a>
-    <a href="https://github.com/subzone/ad-ai-pr-reviewer/issues" target="_blank">Report an issue</a>
-  </div>
-</footer>
-
-<script>
-  function showTab(id, el) {
-    document.querySelectorAll('.code-block').forEach(b => b.classList.remove('active'));
-    document.querySelectorAll('.code-tab').forEach(t => t.classList.remove('active'));
-    document.getElementById('tab-' + id).classList.add('active');
-    el.classList.add('active');
-  }
-
-  // ── Configurator ──
-  const cfg = {
-    action: 'reviewPR',
-    git: 'github',
-    aiProvider: 'anthropic',
-    model: 'claude-sonnet-4-6',
-    reviewMode: 'standard',
-    reviewContext: '',
-    maxDiff: '500',
-    skillsEnabled: false,
-    skills: ['security', 'performance'],
-    skillsAuto: true,
-    inlineComments: true
-  };
-
-  const modelPresets = {
-    anthropic: [
-      { val: 'claude-sonnet-4-6',          label: 'Sonnet (recommended)' },
-      { val: 'claude-opus-4-6',             label: 'Opus (deepest)' },
-      { val: 'claude-haiku-4-5-20251001',   label: 'Haiku (fastest)' }
-    ],
-    azure:        null,
-    'azure-openai': null,
-    bedrock: [
-      { val: 'anthropic.claude-3-5-sonnet-20241022-v2:0', label: 'Claude 3.5 Sonnet' },
-      { val: 'anthropic.claude-3-opus-20240229-v1:0',     label: 'Claude 3 Opus' },
-      { val: 'anthropic.claude-3-haiku-20240307-v1:0',    label: 'Claude 3 Haiku' }
-    ],
-    vertex: [
-      { val: 'claude-sonnet-4-6', label: 'Sonnet (recommended)' },
-      { val: 'claude-opus-4-6',   label: 'Opus (deepest)' }
-    ],
-    googleai: [
-      { val: 'gemini-2.0-flash',   label: 'Gemini 2.0 Flash (recommended)' },
-      { val: 'gemini-1.5-pro',     label: 'Gemini 1.5 Pro' },
-      { val: 'gemini-1.5-flash',   label: 'Gemini 1.5 Flash (fastest)' }
-    ],
-    githubmodels: [
-      { val: 'gpt-4o',      label: 'GPT-4o (recommended)' },
-      { val: 'gpt-4o-mini', label: 'GPT-4o Mini (fast)' },
-      { val: 'phi-4',       label: 'Phi-4' }
-    ],
-    litellm: null
-  };
-
-  const defaultModels = {
-    anthropic:    'claude-sonnet-4-6',
-    azure:        'claude-sonnet-4-6',
-    'azure-openai': '',
-    bedrock:      'anthropic.claude-3-5-sonnet-20241022-v2:0',
-    vertex:       'claude-sonnet-4-6',
-    googleai:     'gemini-2.0-flash',
-    githubmodels: 'gpt-4o',
-    litellm:      ''
-  };
-
-  // Cost per 1M tokens (USD): { in, out }
-  const modelCosts = {
-    'claude-sonnet-4-6':                              { in: 3,     out: 15    },
-    'claude-opus-4-6':                                { in: 15,    out: 75    },
-    'claude-haiku-4-5-20251001':                      { in: 0.80,  out: 4     },
-    'anthropic.claude-3-5-sonnet-20241022-v2:0':      { in: 3,     out: 15    },
-    'anthropic.claude-3-opus-20240229-v1:0':          { in: 15,    out: 75    },
-    'anthropic.claude-3-haiku-20240307-v1:0':         { in: 0.25,  out: 1.25  },
-    'gemini-2.0-flash':                               { in: 0.10,  out: 0.40  },
-    'gemini-1.5-pro':                                 { in: 1.25,  out: 5     },
-    'gemini-1.5-flash':                               { in: 0.075, out: 0.30  },
-    'gpt-4o':                                         { in: 2.50,  out: 10    },
-    'gpt-4o-mini':                                    { in: 0.15,  out: 0.60  },
-  };
-  // Typical medium PR review token estimate
-  const PR_INPUT_TOKENS = 40_000;
-  const PR_OUTPUT_TOKENS = 4_000;
-
-  function pick(field, val, el) {
-    cfg[field] = val;
-    el.closest('.cfg-opts').querySelectorAll('.cfg-opt').forEach(b => b.classList.remove('on'));
-    el.classList.add('on');
-    if (field === 'action') {
-      document.getElementById('cfg-ai-section').style.display = (val === 'commentPR') ? 'none' : '';
-      document.getElementById('cfg-inline-group').style.display = (val === 'reviewPR') ? '' : 'none';
-    }
-    if (field === 'aiProvider') {
-      cfg.model = defaultModels[val];
-      renderModelUI();
-    }
-    if (field === 'reviewMode') {
-      const skillsGroup = document.getElementById('cfg-skills-group');
-      skillsGroup.style.display = (val === 'per-file') ? '' : 'none';
-    }
-    renderYaml();
-  }
-
-  function toggleSkills(enabled) {
-    cfg.skillsEnabled = enabled;
-    document.getElementById('cfg-skills-options').style.display = enabled ? '' : 'none';
-    renderYaml();
-  }
-
-  function updateSkills() {
-    const checked = Array.from(document.querySelectorAll('.skill-check:checked')).map(c => c.value);
-    cfg.skills = checked;
-    renderYaml();
-  }
-
-  function renderModelUI() {
-    const presets = modelPresets[cfg.aiProvider];
-    const container = document.getElementById('opts-model');
-    const inp = document.getElementById('cfg-model-input');
-    if (!presets) {
-      container.innerHTML = '';
-      container.style.display = 'none';
-      inp.style.display = '';
-      inp.value = cfg.model;
-      inp.placeholder = (cfg.aiProvider === 'azure' || cfg.aiProvider === 'azure-openai')
-        ? 'Deployment name (e.g. gpt-4o)'
-        : 'Model name or path';
-    } else {
-      container.style.display = '';
-      inp.style.display = 'none';
-      container.innerHTML = presets.map((m, i) =>
-        `<button class="cfg-opt${i === 0 ? ' on' : ''}" onclick="pick('model','${m.val}',this)">${m.label}</button>`
-      ).join('');
-      cfg.model = presets[0].val;
-    }
-    updateCostEstimate();
-  }
-
-  function updateCostEstimate() {
-    const el = document.getElementById('cfg-cost-estimate');
-    const costs = modelCosts[cfg.model];
-    if (!costs || cfg.action === 'commentPR') {
-      el.style.display = 'none';
-      return;
-    }
-    const perPR = (PR_INPUT_TOKENS * costs.in + PR_OUTPUT_TOKENS * costs.out) / 1_000_000;
-    const per100 = perPR * 100;
-    const fmt = n => n < 0.01 ? '<$0.01' : n < 1 ? `$${n.toFixed(2)}` : `$${Math.round(n)}`;
-    el.innerHTML = `
-      <div style="display:flex;align-items:baseline;gap:8px;margin-bottom:0.5rem">
-        <span style="font-size:0.82rem;font-weight:700;color:var(--text)">💰 Estimated cost</span>
-        <span style="font-size:0.72rem;color:var(--muted)">typical medium PR (~40K input + 4K output tokens)</span>
-      </div>
-      <div style="display:flex;gap:2rem;flex-wrap:wrap">
-        <div>
-          <span style="font-size:1.25rem;font-weight:900;color:var(--orange)">${fmt(perPR)}</span>
-          <span style="font-size:0.75rem;color:var(--muted);margin-left:4px">per PR</span>
-        </div>
-        <div>
-          <span style="font-size:1.25rem;font-weight:900;color:var(--text)">${fmt(per100)}</span>
-          <span style="font-size:0.75rem;color:var(--muted);margin-left:4px">per 100 PRs / mo</span>
-        </div>
-      </div>`;
-    el.style.display = '';
-  }
-
-  function gitProviderVal() {
-    return cfg.git === 'gitlab-self' ? 'gitlab'
-         : cfg.git === 'bitbucket-server' ? 'bitbucket-server'
-         : cfg.git;
-  }
-
-  function accessToken() {
-    const map = {
-      'github':           '$(GITHUB_PAT)',
-      'gitlab':           '$(GITLAB_PAT)',
-      'gitlab-self':      '$(GITLAB_PAT)',
-      'bitbucket':        '$(BITBUCKET_USERNAME):$(BITBUCKET_APP_PASSWORD)',
-      'bitbucket-server': '$(BITBUCKET_PAT)'
-    };
-    return map[cfg.git];
-  }
-
-  function secretsComment() {
-    const g = {
-      'github':           'GITHUB_PAT',
-      'gitlab':           'GITLAB_PAT',
-      'gitlab-self':      'GITLAB_PAT + GITLAB_SERVER_URL',
-      'bitbucket':        'BITBUCKET_USERNAME + BITBUCKET_APP_PASSWORD',
-      'bitbucket-server': 'BITBUCKET_PAT + BITBUCKET_SERVER_URL'
-    };
-    const a = {
-      'anthropic':    'ANTHROPIC_API_KEY',
-      'azure':        'AZURE_AI_API_KEY + AZURE_AI_ENDPOINT',
-      'azure-openai': 'AZURE_OPENAI_API_KEY + AZURE_OPENAI_ENDPOINT',
-      'bedrock':      'AWS_ACCESS_KEY_ID + AWS_SECRET_ACCESS_KEY',
-      'vertex':       'GCP_PROJECT_ID',
-      'googleai':     'GOOGLE_AI_API_KEY',
-      'githubmodels': 'GITHUB_MODELS_TOKEN',
-      'litellm':      'LITELLM_API_KEY + LITELLM_BASE_URL'
-    };
-    let s = g[cfg.git] || '';
-    if (cfg.action !== 'commentPR') s += ' + ' + (a[cfg.aiProvider] || '');
-    return s;
-  }
-
-  function generateYaml() {
-    const { action, git, aiProvider, model, reviewMode, reviewContext, maxDiff } = cfg;
-    const L = [];
-
-    if (action === 'createPR') {
-      L.push('trigger:');
-      L.push('- feature/*');
-    } else {
-      L.push('trigger: none');
-      L.push('');
-      L.push('pr:');
-      L.push('  branches:');
-      L.push('    include: [main]');
-    }
-
-    L.push('');
-    L.push('variables:');
-    L.push(`- group: ai-reviewer-secrets   # ${secretsComment()}`);
-    L.push('');
-    L.push('pool:');
-    L.push('  vmImage: ubuntu-latest');
-    L.push('');
-    L.push('steps:');
-
-    const nameTag = action === 'createPR' ? '\n  name: CreatePR' : '';
-    L.push(`- task: AiPrReviewer@1${nameTag}`);
-    L.push('  inputs:');
-    L.push(`    action:      ${action}`);
-    L.push(`    provider:    ${gitProviderVal()}`);
-    L.push(`    accessToken: ${accessToken()}`);
-    L.push('    repository:  myorg/myrepo   # change this');
-
-    if (git === 'gitlab-self')      L.push('    serverUrl:   $(GITLAB_SERVER_URL)');
-    if (git === 'bitbucket-server') L.push('    serverUrl:   $(BITBUCKET_SERVER_URL)');
-
-    if (action === 'reviewPR') {
-      L.push('    prNumber:    $(System.PullRequest.PullRequestNumber)');
-    } else if (action === 'createPR') {
-      L.push('    sourceBranch: $(Build.SourceBranchName)');
-      L.push('    targetBranch: main');
-      L.push('    prTitle:     "$(Build.SourceBranchName): automated PR"');
-    } else {
-      L.push('    prNumber:    $(System.PullRequest.PullRequestNumber)');
-      L.push('    commentBody: |');
-      L.push('      Build **$(Build.BuildNumber)** passed');
-    }
-
-    if (action !== 'commentPR') {
-      L.push('    enableAiReview: true');
-      if (cfg.inlineComments) L.push('    aiEnableInlineComments: true');
-      if (aiProvider !== 'anthropic') L.push(`    aiProvider:  ${aiProvider}`);
-
-      if (aiProvider === 'anthropic') {
-        L.push('    aiApiKey:    $(ANTHROPIC_API_KEY)');
-      } else if (aiProvider === 'azure') {
-        L.push('    aiApiKey:    $(AZURE_AI_API_KEY)');
-        L.push('    aiBaseUrl:   $(AZURE_AI_ENDPOINT)   # https://&lt;resource&gt;.services.ai.azure.com/models');
-      } else if (aiProvider === 'azure-openai') {
-        L.push('    aiApiKey:    $(AZURE_OPENAI_API_KEY)');
-        L.push('    aiBaseUrl:   $(AZURE_OPENAI_ENDPOINT)   # https://&lt;resource&gt;.openai.azure.com');
-      } else if (aiProvider === 'bedrock') {
-        L.push('    awsRegion:          us-east-1');
-        L.push('    awsAccessKeyId:     $(AWS_ACCESS_KEY_ID)      # omit for IAM role');
-        L.push('    awsSecretAccessKey: $(AWS_SECRET_ACCESS_KEY)  # omit for IAM role');
-      } else if (aiProvider === 'vertex') {
-        L.push('    gcpProjectId: $(GCP_PROJECT_ID)');
-        L.push('    gcpRegion:    us-east5');
-      } else if (aiProvider === 'googleai') {
-        L.push('    aiApiKey:    $(GOOGLE_AI_API_KEY)');
-      } else if (aiProvider === 'githubmodels') {
-        L.push('    aiApiKey:    $(GITHUB_MODELS_TOKEN)');
-      } else if (aiProvider === 'litellm') {
-        L.push('    aiApiKey:    $(LITELLM_API_KEY)');
-        L.push('    aiBaseUrl:   $(LITELLM_BASE_URL)');
-      }
-
-      L.push(`    aiModel:     ${model || 'claude-sonnet-4-6'}`);
-      if (reviewMode === 'per-file') {
-        L.push('    aiReviewMode: per-file');
-        if (cfg.skillsEnabled) {
-          L.push('    aiEnableSkills: true');
-          if (cfg.skills.length > 0) {
-            L.push(`    aiSkills:    ${cfg.skills.join(',')}`);
-          }
-          if (cfg.skillsAuto) {
-            L.push('    aiSkillAutoDetect: true');
-          }
-        }
-      }
-      if (reviewContext)             L.push(`    aiReviewContext: "${reviewContext}"`);
-      if (maxDiff && maxDiff !== '500') L.push(`    aiMaxDiffLines: ${maxDiff}`);
-    }
-
-    return L.join('\n');
-  }
-
-  function escHtml(s) {
-    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  }
-
-  function highlight(yaml) {
-    // Note: azure endpoint line already contains literal HTML entity &lt; — skip double-escaping it
-    let h = yaml.replace(/&(?!lt;|gt;|amp;)/g, '&amp;')
-               .replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    // Undo the double-escape for the already-encoded azure line
-    h = h.replace(/&amp;lt;/g, '&lt;').replace(/&amp;gt;/g, '&gt;');
-    // Keys (with optional leading "- ")
-    h = h.replace(/^(\s*(?:-\s+)?)([a-zA-Z][a-zA-Z0-9_-]*)(:)/gm,
-      '$1<span class="kw">$2$3</span>');
-    // Variables $(...)
-    h = h.replace(/(\$\([^)]+\))/g, '<span class="var">$1</span>');
-    // Inline comments (3+ spaces then #)
-    h = h.replace(/( {3,}#[^\n<]*)/g, '<span class="cmt">$1</span>');
-    return h;
-  }
-
-  function renderYaml() {
-    const yaml = generateYaml();
-    // Plain text for clipboard (strip the raw &lt;/&gt; we embedded for the azure line)
-    const plain = yaml.replace(/&lt;/g, '<').replace(/&gt;/g, '>');
-    document.getElementById('cfg-yaml-plain').value = plain;
-    document.getElementById('cfg-yaml-display').innerHTML = highlight(yaml);
-    updateCostEstimate();
-  }
-
-  function copyYaml() {
-    navigator.clipboard.writeText(document.getElementById('cfg-yaml-plain').value).then(() => {
-      const btn = document.getElementById('cfg-copy-btn');
-      btn.textContent = 'Copied!';
-      btn.classList.add('copied');
-      setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
-    });
-  }
-
-  // Init
-  renderModelUI();
-  renderYaml();
-
-  // Load live version from vss-extension.json
-  fetch('vss-extension.json')
-    .then(r => r.json())
-    .then(d => {
-      const el = document.getElementById('version-tag');
-      if (el && d.version) el.textContent = 'v' + d.version;
-    })
-    .catch(() => {});
-</script>
-
+  <p style="margin-top:1.4rem"><a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/ROADMAP.md">Read the plan and tell us what you need</a></p>
+</div></section>
+
+<section class="band tint end"><div class="wrap">
+  <div><h2>Try it on one repository</h2><p class="lede">Make the policy optional, run it for two weeks, and count the comments your team acted on. The <a href="marketing/ai-pr-reviewer-brief.pdf">one-page brief</a> explains it to the people who need to approve it.</p></div>
+  <div class="cta"><a class="btn" href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer">Install from Marketplace</a><a class="btn plain" href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_AZURE_REPOS.md">Read the setup guide</a></div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>Built by <a href="https://github.com/subzone">subzone</a>. MIT license.</span>
+  <a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md">User guide</a><a href="https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/TROUBLESHOOTING.md">Troubleshooting</a><a href="https://github.com/subzone/ad-ai-pr-reviewer/security/policy">Security policy</a><a href="https://github.com/subzone/ad-ai-pr-reviewer/issues">Issues</a>
+</div></footer>
+<script src="site/app.js"></script>
 </body>
 </html>

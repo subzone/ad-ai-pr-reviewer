@@ -4,6 +4,20 @@ This guide helps you identify and fix common errors when using the AI PR Reviewe
 
 ---
 
+## Azure Repos
+
+| What you see | Fix |
+|---|---|
+| The pipeline does not start on a pull request | Azure Repos ignores `pr:` in YAML. Add the pipeline under **Build validation** in the target branch's policies |
+| `403 ... Contribute to pull requests` | Set that permission to *Allow* for the project's Build Service in the repository's Security settings |
+| `the access token was rejected` | Remove `accessToken` to use the pipeline's own token, or renew the PAT |
+| `Pull Request Number is required` | The run was not started by a pull request. Pass `prNumber` |
+| Only a summary comment, nothing on the lines | Set `aiReviewMode: per-file` |
+
+More: [Azure Repos setup](./SETUP_AZURE_REPOS.md).
+
+---
+
 ## Troubleshooting by Error Type
 
 ### Authentication Errors
@@ -217,7 +231,7 @@ failOnExistingPR: true  # Task will fail if PR exists
 **What Happens:**
 - Plugin truncates diff at specified line count
 - AI review only covers truncated portion
-- User sees notice in PR comment
+- The AI is told that lines are missing, but its comment may not say so. In per-file mode each file gets a third of the limit
 
 **Steps to Fix:**
 
@@ -225,15 +239,12 @@ failOnExistingPR: true  # Task will fail if PR exists
 # Option 1: Increase truncation limit
 aiMaxDiffLines: 1000  # Up from default 500
 
-# Option 2: Use stronger model for larger diffs
-aiModel: claude-opus-4-6  # Supports more tokens
-
-# Option 3: Split PR into smaller changes
+# Option 2: Split PR into smaller changes
 # (Recommended approach)
 ```
 
 **Best Practice:**
-- Keep PRs under 500 lines
+- Keep pull requests small
 - Split large changes into multiple PRs
 - This improves review quality, not just AI review
 

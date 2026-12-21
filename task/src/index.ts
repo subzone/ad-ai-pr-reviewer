@@ -15,8 +15,8 @@ async function run(): Promise<void> {
     let repository = tl.getInput('repository', false);
     let serverUrl = tl.getInput('serverUrl', false);
 
-    const sourceBranch = tl.getInput('sourceBranch', false) ?? '';
-    const targetBranch = tl.getInput('targetBranch', false) ?? 'main';
+    const sourceBranch = stripRef(tl.getInput('sourceBranch', false) ?? '');
+    const targetBranch = stripRef(tl.getInput('targetBranch', false) ?? 'main');
     const prTitle = tl.getInput('prTitle', false) ?? `${sourceBranch}: automated PR`;
     const prDescription = tl.getInput('prDescription', false) ?? '';
     let prNumberRaw = tl.getInput('prNumber', false);
@@ -497,6 +497,11 @@ function buildProvider(provider: string, accessToken: string, serverUrl?: string
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
+}
+
+/** Accept $(Build.SourceBranch), which arrives as refs/heads/feature/x. */
+function stripRef(branch: string): string {
+  return branch.replace(/^refs\/heads\//, '');
 }
 
 function requirePrNumber(raw: string | undefined | null): number {

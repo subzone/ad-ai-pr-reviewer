@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI PR Reviewer: one-page brief</title><link rel="stylesheet" href="../site/style.css">
+<style>
+@page{size:A4;margin:0}
+body{font-size:10.6pt;line-height:1.42}
+.sheet{width:210mm;height:296mm;margin:0 auto;padding:10mm 15mm 9mm;display:flex;flex-direction:column;gap:4.2mm}
+.top{display:flex;gap:4mm;align-items:center;font-weight:700}.top img{width:9mm;border-radius:2mm}.top span{margin-left:auto;font-weight:400;color:var(--soft)}
+h1{font-size:23pt;max-width:165mm}h2{font-size:12.5pt;margin-bottom:1.4mm}.lede{font-size:11.6pt;margin-top:2mm;max-width:170mm}
+img.d{width:100%;display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+ul,ol{margin:0;padding-left:4.6mm}li{margin-bottom:1mm}
+table{font-size:10pt}th,td{padding:1.2mm 3mm 1.2mm 0}
+.small{font-size:9pt;color:var(--soft);margin-top:1.5mm}
+.foot{margin-top:auto;border-top:1px solid var(--line);padding-top:3mm;display:flex;justify-content:space-between;font-size:10pt}
+</style></head><body><div class="sheet">
+<div class="top"><img src="../images/extension-icon.png" alt="">AI PR Reviewer for Azure DevOps<span>One-page brief</span></div>
+<div><h1>AI code review without adding a review vendor</h1>
+<p class="lede">An Azure DevOps extension that reads each pull request and comments on the lines that need attention. It runs on your build agent and calls the AI provider your company already uses. People still approve every merge.</p></div>
+<img class="d" src="../images/diagrams/data-path.png" alt="Your pull request goes from your Azure DevOps to your AI provider. A hosted service would add a vendor's servers in between.">
+<div class="two">
+<div><h2>For engineering</h2><ul><li>Comments arrive before a colleague starts reviewing.</li><li>Simple fixes come as a suggestion to commit.</li><li>Specialist reviewers for security, performance, databases, APIs and accessibility.</li><li>Works with Azure Repos, GitHub, GitLab and Bitbucket.</li></ul></div>
+<div><h2>For security</h2><ul><li>No backend and no telemetry. The source is public, under the MIT license.</li><li>On Azure Repos it uses the pipeline’s own identity, with no personal access token.</li><li>With Bedrock, Vertex AI or Azure AI Foundry, requests go to your own cloud account.</li><li>AI access to other repository files is off by default.</li></ul></div>
+</div>
+<div class="two">
+<div><h2>What it costs</h2><p>The extension is free. You pay your AI provider for usage.</p>
+<table><thead><tr><th>Per 100 reviews</th><th class="num">Haiku</th><th class="num">Sonnet</th><th class="num">Opus</th></tr></thead><tbody><tr><td>Standard</td><td class="num">$0.80</td><td class="num">$2.41</td><td class="num">$4.01</td></tr><tr><td>Per file</td><td class="num">$2.14</td><td class="num">$6.41</td><td class="num">$10.68</td></tr><tr><td>With 2 specialists</td><td class="num">$3.93</td><td class="num">$11.78</td><td class="num">$19.64</td></tr></tbody></table>
+<p class="small">Estimate for 5 files and 300 changed lines at Anthropic list prices, December 2026. Each push runs a new review. Build agent time is not included.</p></div>
+<div><h2>A two-week pilot</h2><ol><li>Pick one active repository and one owner.</li><li>Install the extension and add the pipeline as an <b>optional</b> policy.</li><li>Tell the team to resolve each comment as useful or not useful.</li><li>After two weeks, count useful comments, false alarms and AI spend.</li><li>Decide: stop, adjust the focus, or add more repositories.</li></ol></div>
+</div>
+<div><h2>What it does not do</h2><p>It does not replace human review or security testing. It can miss problems, be wrong, or be influenced by the text of a pull request, so its verdict should not be your only merge gate. By default it reviews up to 10 files in each pull request. Support is through GitHub issues.</p></div>
+<div class="foot"><a href="https://subzone.github.io/ad-ai-pr-reviewer/">subzone.github.io/ad-ai-pr-reviewer</a><a href="https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer">Install from Marketplace</a><a href="https://github.com/subzone/ad-ai-pr-reviewer/issues">Ask a question</a></div>
+</div></body></html>

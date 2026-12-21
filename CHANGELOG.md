@@ -7,6 +7,9 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- New website, diagrams, cost estimator and one-page brief. Documentation no longer quotes accuracy, speed or cost figures without a source
+
 ### Security
 - AI code search no longer runs through a shell. With `aiEnableTools: true`, a search pattern written by the model could execute commands on the build agent. Affects releases up to 1.1.4; `aiEnableTools` is off by default
 - AI file tools now refuse symlinks that leave the repository, sibling directories with a matching name prefix, and anything in `.git`
@@ -15,6 +18,9 @@ This project uses [Semantic Versioning](https://semver.org/).
 - **Azure Repos support** (`provider: azure-repos`): review, create and comment on pull requests using the pipeline's own identity, with no PAT, repository name or PR number to configure
 
 ### Fixed
+- `ReviewEstimatedCost` used old prices for Opus and priced dated Haiku model IDs as Sonnet
+- `createPR` lost part of branch names such as `feature/x`. The default is now `$(Build.SourceBranch)`
+- GitLab: inline comments used no commit reference, per-file mode saw one unnamed file, and diffs stopped at the first page
 - One-click suggestions contained advice in prose, so committing one replaced code with English text. They now appear only for exact, single-line replacement code; advice moves into the comment
 - Inline comments could be anchored to the wrong line when a deleted file followed the target file
 - An unset PR number variable now gives a clear error

@@ -43,6 +43,7 @@ exports.getCommittableReplacement = getCommittableReplacement;
 exports.convertFindingsToComments = convertFindingsToComments;
 exports.reviewPullRequest = reviewPullRequest;
 exports.splitDiffByFile = splitDiffByFile;
+exports.calculateCost = calculateCost;
 const sdk_1 = __importDefault(require("@anthropic-ai/sdk"));
 const bedrock_sdk_1 = __importDefault(require("@anthropic-ai/bedrock-sdk"));
 const vertex_sdk_1 = __importDefault(require("@anthropic-ai/vertex-sdk"));
@@ -253,15 +254,13 @@ function buildAiClient(config) {
 const DEFAULT_MODEL = 'claude-sonnet-4-6';
 const DEFAULT_MAX_DIFF_LINES = 500;
 const DEFAULT_MAX_FILES = 10;
-// Model pricing per million tokens (as of April 2026)
+// USD per million tokens, from https://platform.claude.com/docs/en/about-claude/pricing (December 2026)
 const MODEL_PRICING = {
-    'claude-opus-4-6': { input: 15.00, output: 75.00 },
+    'claude-opus-5-6': { input: 4.00, output: 20.00 },
+    'claude-sonnet-5-6': { input: 2.00, output: 10.00 },
+    'claude-opus-4-6': { input: 5.00, output: 25.00 },
     'claude-sonnet-4-6': { input: 3.00, output: 15.00 },
-    'claude-haiku-4-5': { input: 0.80, output: 4.00 },
-    // Legacy models
-    'claude-3-opus-20240229': { input: 15.00, output: 75.00 },
-    'claude-3-5-sonnet-20241022': { input: 3.00, output: 15.00 },
-    'claude-3-5-haiku-20241022': { input: 0.80, output: 4.00 },
+    'claude-haiku-4-5': { input: 1.00, output: 5.00 },
 };
 // ── Tool Definitions ───────────────────────────────────────────────────────────
 const CODE_READING_TOOLS = [
@@ -1602,7 +1601,9 @@ function extractMentionedFiles(review) {
  * Calculate the cost of API usage based on token counts and model pricing
  */
 function calculateCost(inputTokens, outputTokens, model) {
-    const pricing = MODEL_PRICING[model] || MODEL_PRICING['claude-sonnet-4-6'];
+    // Reduce dated and Bedrock IDs to the family name, e.g. us.anthropic.claude-haiku-4-5-20251001-v1:0
+    const family = model.match(/claude-[a-z]+-\d+-\d(?!\d)/)?.[0] ?? model;
+    const pricing = MODEL_PRICING[family] || MODEL_PRICING['claude-sonnet-4-6'];
     const inputCost = (inputTokens / 1000000) * pricing.input;
     const outputCost = (outputTokens / 1000000) * pricing.output;
     return inputCost + outputCost;

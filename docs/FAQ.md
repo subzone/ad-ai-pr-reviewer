@@ -62,6 +62,7 @@ The plugin itself is free. You pay only for:
 - GitLab: `api` or (`read_repository` + `write_repository`)
 - Bitbucket Cloud: `pullrequest:read`, `pullrequest:write`, `repository:read`
 - Bitbucket Server: `REPO_READ`, `REPO_WRITE`
+- Azure Repos: no token. The pipeline identity needs *Read* and *Contribute to pull requests*
 
 See provider setup guides for detailed instructions:
 - [SETUP_GITHUB.md](./SETUP_GITHUB.md)
@@ -99,42 +100,17 @@ See:
 - **General use** → **Sonnet** (recommended, balanced)
 - **High-volume/urgency** → **Haiku** (fast & cost-effective)
 
-See [USER_GUIDE.md → Model Selection](./USER_GUIDE.md#claude-model-selection) for detailed comparison.
+See [USER_GUIDE.md → Model Selection](./USER_GUIDE.md#model-selection) for detailed comparison.
 
-📊 **Want to explore other models?** Check out our [Model Comparison Guide](./MODEL_COMPARISON.md) for GPT-4o, Gemini 1.5 Pro, and more — with cost analysis, quality metrics, and scenario-based recommendations.
+More in [Choosing a model](./MODEL_COMPARISON.md).
 
 ---
 
 ### Does the AI post inline comments on code?
 
-**Yes!** When `aiEnableInlineComments: true` (default), findings are posted as inline comments directly on the changed code lines.
+Yes, in per-file mode (`aiReviewMode: per-file`). Standard mode posts one summary comment.
 
-**What you get:**
-- 🎯 **Exact line highlighting** — Issues appear at the precise location in your code
-- 🔧 **One-click fixes** — GitHub suggestion blocks let you accept changes instantly
-- 💬 **Threaded discussions** — Reply to specific findings inline
-- 🔍 **Visual markers** — Easy navigation via "Files changed" view
-
-**Example:** If AI finds a security issue on line 42 of `auth.ts`, it posts:
-```
-⚠️ HIGH - SECURITY
-Hardcoded credentials detected
-
-Suggested fix:
-```suggestion
-const password = process.env.DB_PASSWORD;
-```
-```
-
-**Supported platforms:**
-- ✅ GitHub (with native `suggestion` blocks)
-- ✅ GitLab (with inline discussions)
-- ✅ Bitbucket Cloud & Server (with inline anchors)
-
-**Disable if needed:**
-```yaml
-aiEnableInlineComments: false
-```
+A one-click suggestion appears only when the AI returns exact replacement code for a single added line. Other advice is written in the comment. See [Inline comments and suggestions](./USER_GUIDE.md#inline-code-comments--suggestions).
 
 ---
 
@@ -242,16 +218,13 @@ See [USER_GUIDE.md → Intelligent File Selection](./USER_GUIDE.md#intelligent-f
 
 ### How much does AI review cost?
 
-**Approximate costs per PR:**
-- **Haiku** (fast): `$0.004` per 1000-line PR
-- **Sonnet** (recommended): `$0.015` per 1000-line PR
-- **Opus** (thorough): `$0.075` per 1000-line PR
+| Depth | Haiku 4.5 | Sonnet 4.6 | Opus 4.6 |
+|---|---:|---:|---:|
+| Standard | $0.008 | $0.024 | $0.040 |
+| Per file | $0.021 | $0.064 | $0.107 |
+| Per file, 2 specialists | $0.039 | $0.118 | $0.196 |
 
-**Example:** 20 PRs/day with Sonnet = ~`$6/month`
-
-See [USER_GUIDE.md → Cost Estimation](./USER_GUIDE.md#cost-estimation) for detailed calculator.
-
-💡 **Compare costs across models:** Our [Model Comparison Guide](./MODEL_COMPARISON.md) shows detailed cost breakdowns for Claude, GPT-4o, Gemini, and more.
+Estimate for one review of 5 files and 300 changed lines, in US dollars. It assumes about 12 tokens per changed line, 400 output tokens per AI call and [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing) in December 2026. Every push to a pull request runs a new review. Try your own numbers in the [cost estimator](https://subzone.github.io/ad-ai-pr-reviewer/#cost), and read `ReviewEstimatedCost` after a run for the figure for that review.
 
 ---
 
@@ -279,9 +252,8 @@ aiReviewMode: per-file  # Required
 - ✅ Refactoring across files
 
 **Cost impact:**
-- Adds 15-25% to token usage on average
-- Each tool call: ~500-2000 tokens
-- Worth it for complex, high-risk PRs
+- Each round sends the conversation again with what the AI read
+- Compare `ReviewEstimatedCost` with and without it on your own pull requests
 
 **Don't use for:**
 - ❌ Simple, self-contained changes
@@ -319,10 +291,10 @@ aiSkillAutoDetect: true      # Add relevant skills automatically
 ```
 
 **How they work:**
-- Run in **parallel** (85% faster than sequential)
+- Specialists for the same file run at the same time
 - **Auto-detect** based on file patterns and content
 - Use specialized prompts and quality checks
-- Quality filtering removes hallucinations (70-80% confidence thresholds)
+- Findings that do not quote a line from the diff are dropped
 
 See [USER_GUIDE.md → Specialized Review Skills](./USER_GUIDE.md#specialized-review-skills) and [USER_GUIDE_SKILLS.md](./USER_GUIDE_SKILLS.md) for comprehensive documentation.
 
@@ -399,7 +371,7 @@ aiMaxFiles: 5
 aiEnableSkills: true
 ```
 
-See [USER_GUIDE_SKILLS.md → Cost Impact](./USER_GUIDE_SKILLS.md#cost-impact) for detailed analysis.
+See [USER_GUIDE_SKILLS.md → Cost Impact](./USER_GUIDE_SKILLS.md#performance--cost) for detailed analysis.
 
 ---
 
@@ -445,7 +417,7 @@ The plugin truncates at `aiMaxDiffLines` (default: 500 lines).
    - Best practice for human review too
    - Improves code quality
 
-See [USER_GUIDE.md → Handling Large PRs](./USER_GUIDE.md#handling-large-prs).
+See [USER_GUIDE.md → Handling Large PRs](./USER_GUIDE.md#intelligent-file-selection).
 
 ---
 
@@ -542,21 +514,7 @@ See [USER_GUIDE.md → AI Reasoning Output](./USER_GUIDE.md#ai-reasoning-output)
 
 ### Can I use this with scheduled pipelines?
 
-Yes! Example:
-
-```yaml
-trigger: none
-
-schedules:
-- cron: "0 9 * * 1"  # Monday 9 AM
-
-steps:
-- task: AiPrReviewer@1
-  inputs:
-    action: reviewPR
-    prNumber: $(System.PullRequest.PullRequestNumber)
-    # ...
-```
+Yes, but a scheduled run has no pull request, so pass `prNumber` yourself.
 
 ---
 
@@ -591,33 +549,15 @@ steps:
 
 ### Can I make this a required check before merge?
 
-Yes! Set up branch protection rules in your provider:
-- GitHub: Settings → Branches → Branch protection rules
-- GitLab: Settings → Repository → Protected branches
-- Bitbucket: Repository settings → Merge checks
+You can require the pipeline to run. We advise against requiring a good verdict: `ReviewVerdict` is read from the AI's summary text, and the AI can be wrong or influenced by the content of a pull request.
 
-Add a check that AI review comment should be present before merging.
+On Azure Repos, start with an *Optional* build validation policy. Make it *Required* once your team trusts the comments.
 
 ---
 
 ### Can I auto-merge if AI review passes?
 
-Not directly (security limitation). But you can:
-
-1. Check AI review in logs
-2. Trigger a merge task if conditions met:
-
-```yaml
-- task: AiPrReviewer@1
-  name: ReviewTask
-  inputs:
-    action: reviewPR
-    # ...
-
-- script: |
-    # Logic to parse review and potentially merge
-    echo "Review posted. Manual merge recommended."
-```
+We recommend that you don't. Keep a person as the approver. The [roadmap](./ROADMAP.md) describes fixes as pull requests, which would also need a person to approve them.
 
 ---
 
@@ -760,6 +700,7 @@ That depends on your agreement with the provider. Check its data retention and t
   - [TROUBLESHOOTING.md](./TROUBLESHOOTING.md)
 
 - Provider-specific help:
+  - [SETUP_AZURE_REPOS.md](./SETUP_AZURE_REPOS.md)
   - [SETUP_GITHUB.md](./SETUP_GITHUB.md)
   - [SETUP_GITLAB.md](./SETUP_GITLAB.md)
   - [SETUP_BITBUCKET.md](./SETUP_BITBUCKET.md)

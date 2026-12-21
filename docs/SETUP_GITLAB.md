@@ -58,14 +58,16 @@ In your Azure DevOps project:
 
 ### Link Variable Group to Pipeline
 
+> **Starting the pipeline:** Azure Pipelines cannot start a YAML pipeline from a GitLab merge request. Keep this file in a repository that Azure Pipelines can build, such as Azure Repos, and run it with the number, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline).
+
 In your `azure-pipelines.yml`:
 
 ```yaml
 trigger: none
 
-pr:
-  branches:
-    include: [main, develop]
+parameters:
+- name: prNumber
+  type: number
 
 variables:
 - group: gitlab-secrets
@@ -80,7 +82,7 @@ steps:
     provider: gitlab
     accessToken: $(GITLAB_PAT)
     repository: mygroup/myproject
-    prNumber: $(System.PullRequest.PullRequestNumber)
+    prNumber: ${{ parameters.prNumber }}
     serverUrl: $(GITLAB_SERVER_URL)  # Only needed for self-hosted
     enableAiReview: true
     aiApiKey: $(ANTHROPIC_API_KEY)
@@ -112,7 +114,7 @@ inputs:
   provider: gitlab
   accessToken: $(GITLAB_PAT)
   repository: mygroup/myproject
-  prNumber: $(System.PullRequest.PullRequestNumber)
+  prNumber: ${{ parameters.prNumber }}
   # serverUrl: NOT NEEDED
 ```
 
@@ -124,7 +126,7 @@ inputs:
   provider: gitlab
   accessToken: $(GITLAB_PAT)
   repository: mygroup/myproject
-  prNumber: $(System.PullRequest.PullRequestNumber)
+  prNumber: ${{ parameters.prNumber }}
   serverUrl: https://gitlab.mycompany.com
 ```
 

@@ -62,32 +62,49 @@ class GitLabProvider {
     }
     async postReviewComments(options) {
         const projectId = this.encodeProject(options.repository);
+        const { data: mr } = await this.client.get(`/projects/${projectId}/merge_requests/${options.prNumber}`);
         // GitLab uses discussions API with position for inline comments
         for (const comment of options.comments) {
             const body = comment.suggestion
                 ? `🤖 **AI Review**\n\n${comment.body}\n\n**Suggested fix:**\n\`\`\`suggestion\n${comment.suggestion}\n\`\`\``
                 : `🤖 **AI Review**\n\n${comment.body}`;
             // Create a discussion on a specific line
-            await this.client.post(`/projects/${projectId}/merge_requests/${options.prNumber}/discussions`, {
-                body,
-                position: {
-                    base_sha: options.commitId,
-                    start_sha: options.commitId,
-                    head_sha: options.commitId,
-                    position_type: 'text',
-                    new_path: comment.path,
-                    new_line: comment.line,
-                },
-            });
+            try {
+                await this.client.post(`/projects/${projectId}/merge_requests/${options.prNumber}/discussions`, {
+                    body,
+                    position: {
+                        base_sha: mr.diff_refs.base_sha,
+                        start_sha: mr.diff_refs.start_sha,
+                        head_sha: mr.diff_refs.head_sha,
+                        position_type: 'text',
+                        old_path: comment.path,
+                        new_path: comment.path,
+                        new_line: comment.line,
+                    },
+                });
+            }
+            catch (err) {
+                // The summary comment is already posted; one bad anchor should not fail the build.
+                console.log(`##[warning]Could not post inline comment on ${comment.path}:${comment.line}: ${err.message}`);
+            }
         }
     }
     async getDiff(options) {
         const projectId = this.encodeProject(options.repository);
-        const { data } = await this.client.get(`/projects/${projectId}/merge_requests/${options.prNumber}/diffs`);
-        // Combine all file diffs into a unified diff string
-        return data
-            .map((file) => `--- a/${file.old_path}\n+++ b/${file.new_path}\n${file.diff}`)
-            .join('\n\n');
+        const files = [];
+        for (let page = 1;; page++) {
+            const { data } = await this.client.get(`/projects/${projectId}/merge_requests/${options.prNumber}/diffs`, { params: { per_page: 100, page } });
+            files.push(...data);
+            if (data.length < 100)
+                break;
+        }
+        // Per-file mode splits on the "diff --git" header, which GitLab leaves out
+        return files
+            .map((file) => {
+            const body = file.diff.endsWith('\n') ? file.diff : `${file.diff}\n`;
+            return `diff --git a/${file.old_path} b/${file.new_path}\n--- a/${file.old_path}\n+++ b/${file.new_path}\n${body}`;
+        })
+            .join('');
     }
 }
 exports.GitLabProvider = GitLabProvider;

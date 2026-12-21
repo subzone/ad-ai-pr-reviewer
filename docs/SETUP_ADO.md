@@ -1,4 +1,6 @@
-# Azure DevOps Setup Guide
+# Pipelines and Secrets
+
+> **Is your code in Azure Repos?** Use [Azure Repos setup](./SETUP_AZURE_REPOS.md). It needs no token and fewer steps.
 
 This guide walks you through setting up the AI PR Reviewer plugin in Azure DevOps for use with your git repositories.
 
@@ -8,7 +10,7 @@ This guide walks you through setting up the AI PR Reviewer plugin in Azure DevOp
 
 - Azure DevOps organization and project
 - Pipelines enabled
-- A connected git repository (GitHub, GitLab, or Bitbucket)
+- A git repository (Azure Repos, GitHub, GitLab, or Bitbucket)
 - Admin access to install extensions
 
 ---
@@ -137,7 +139,7 @@ jobs:
       provider: github
       accessToken: $(GITHUB_PAT)
       repository: myorg/myrepo
-      sourceBranch: $(Build.SourceBranchName)
+      sourceBranch: $(Build.SourceBranch)
       targetBranch: main
       prTitle: '$(Build.SourceBranchName): automated PR'
       prDescription: |
@@ -231,6 +233,8 @@ trigger:
 
 ### Trigger on Pull Request
 
+Works for GitHub and Bitbucket Cloud. Azure Repos ignores `pr:` and uses a [Build validation policy](./SETUP_AZURE_REPOS.md). GitLab and Bitbucket Server need the number [passed as a parameter](./SETUP_GITLAB.md).
+
 ```yaml
 pr:
   - main
@@ -283,7 +287,8 @@ Enable debug logging:
 
 ```yaml
 variables:
-  System.Debug: 'true'  # Enables debug output in logs
+- name: System.Debug
+  value: 'true'
 - group: pr-review-secrets
 ```
 
@@ -317,20 +322,17 @@ steps:
 
 ## Common Patterns
 
-### Pattern 1: Create PR + Auto-Merge if Review Passed
+### Pattern 1: Create a PR and show the result
 
 ```yaml
 - task: AiPrReviewer@1
-  name: ReviewTask
   inputs:
     action: createPR
     enableAiReview: true
     # ...
 
-- script: |
-    # Check if review passed (can add logic here)
-    echo "Review complete. PR: $(PrUrl)"
-  displayName: 'Check review results'
+- script: echo "$(ReviewVerdict), $(ReviewTotalIssues) issues. $(PrUrl)"
+  displayName: 'Show review result'
 ```
 
 ### Pattern 2: Multi-Provider Pipeline

@@ -27,17 +27,15 @@ This document provides comprehensive information about the AI review skills syst
 - ♿ **Accessibility Expert** - Checks WCAG compliance, ARIA, keyboard nav
 
 Each skill has:
-- Specialized training prompt
+- Its own prompt
 - Domain-specific quality rules
-- Quality score (78-92%)
-- Test suites for validation
 - Anti-hallucination safeguards
 
 ---
 
 ## Available Skills
 
-### 🔒 Security (Quality: 92%)
+### 🔒 Security
 
 **Analyzes:** SQL injection, XSS, CSRF, hardcoded credentials, auth bypass, weak crypto
 
@@ -65,7 +63,7 @@ Each skill has:
 
 ---
 
-### ⚡ Performance (Quality: 88%)
+### ⚡ Performance
 
 **Analyzes:** N+1 queries, O(n²) algorithms, blocking operations, unnecessary loops
 
@@ -93,7 +91,7 @@ Each skill has:
 
 ---
 
-### 🗄️ Database (Quality: 90%)
+### 🗄️ Database
 
 **Analyzes:** Migration safety, missing indexes, integrity issues, rollback risks
 
@@ -121,7 +119,7 @@ Each skill has:
 
 ---
 
-### 🔌 API Design (Quality: 82%)
+### 🔌 API Design
 
 **Analyzes:** Breaking changes, inconsistent design, missing validation, poor error handling
 
@@ -149,7 +147,7 @@ Each skill has:
 
 ---
 
-### ♿ Accessibility (Quality: 78%)
+### ♿ Accessibility
 
 **Analyzes:** WCAG violations, missing ARIA, poor keyboard nav, screen reader issues
 
@@ -238,204 +236,23 @@ aiSkills: security,performance,database,api
 
 ## Inline Code Comments
 
-When `aiEnableInlineComments` is enabled (default), AI findings are posted as **inline comments directly on the changed code lines** with actionable suggestions.
-
-### What You Get
-
-🎯 **Precise location** — Issues appear exactly where they occur in your code
-
-🔧 **One-click fixes** — GitHub shows suggestions as clickable code blocks
-
-💬 **Threaded discussions** — Reply and resolve inline, not in a wall of text
-
-🔍 **Visual markers** — Navigate via "Files changed" view with comment badges
-
-### Example Output
-
-**GitHub:**
-```markdown
-⚠️ **HIGH - SECURITY**
-
-**Hardcoded database credentials**
-
-Sensitive credentials stored in source code pose a security risk.
-
-```suggestion
-const dbPassword = process.env.DB_PASSWORD;
-```
-```
-
-**Developers can click "Commit suggestion"** to apply the fix instantly!
-
-### Platform Support
-
-| Platform | Inline Comments | Code Suggestions | Notes |
-|---|---|---|---|
-| **GitHub** | ✅ | ✅ | Native ```suggestion blocks — one-click apply |
-| **GitLab** | ✅ | ✅ | Uses discussions API with position anchors |
-| **Bitbucket Cloud** | ✅ | ✅ | Inline anchors with suggestion formatting |
-| **Bitbucket Server** | ✅ | ✅ | Anchor-based comments with line positions |
-
-### How It Works
-
-1. **AI generates structured findings** with:
-   - `file`: Path to the file (e.g., `src/auth/login.ts`)
-   - `diffLines`: The actual code line (e.g., `+ const password = "secret"`)
-   - `suggestion`: Recommended fix
-
-2. **Diff parser extracts line numbers**:
-   - Parses unified diff format (`@@ -10,5 +10,6 @@`)
-   - Maps diff lines to actual file positions
-   - Handles additions, deletions, context lines
-
-3. **Provider posts inline comments**:
-   - GitHub: `pulls.createReview()` with comments array
-   - GitLab: Discussions API with position object
-   - Bitbucket: Inline comment API with anchors
-
-### Configuration
-
-**Enable (default):**
-```yaml
-aiEnableInlineComments: true
-```
-
-**Disable:**
-```yaml
-aiEnableInlineComments: false  # Only post main review comment
-```
-
-**Works with all review modes:**
-```yaml
-# Standard mode
-aiReviewMode: standard
-aiEnableInlineComments: true
-
-# Per-file mode
-aiReviewMode: per-file
-aiEnableInlineComments: true
-
-# With skills
-aiEnableSkills: true
-aiSkills: security,performance
-aiEnableInlineComments: true  # Findings from all skills posted inline
-```
-
-### Skill Output Integration
-
-When skills find issues, inline comments include skill metadata:
-
-```markdown
-🚨 **CRITICAL - SECURITY** 
-
-**[Security Skill] SQL Injection Vulnerability**
-
-User input concatenated directly into SQL query.
-
-Lines +45-47:
-```diff
-+ const query = "SELECT * FROM users WHERE id = " + req.params.id;
-+ const result = await db.query(query);
-```
-
-```suggestion
-const result = await db.query(
-  "SELECT * FROM users WHERE id = ?",
-  [req.params.id]
-);
-```
-
-**Impact:** High — Allows arbitrary database access
-**Confidence:** 95%
-```
-
-### Graceful Fallbacks
-
-**If line number not found:**
-- Warning logged: `⚠️ Could not find line number for finding in auth.ts`
-- Finding still appears in main review comment
-- No inline comment created (avoids incorrect placement)
-
-**If provider doesn't support inline comments:**
-- Logged: `⚠️ Provider does not support inline comments, skipping`
-- All findings appear in main review comment
-- No errors thrown
-
-**If no findings have diffLines:**
-- Logged: `ℹ️ No structured findings available for inline comments`
-- Standard review comment posted
-- No inline comments attempted
-
-### Best Practices
-
-✅ **Keep enabled for:**
-- Security reviews (precise vulnerability locations)
-- Performance issues (exact inefficient code)
-- API breaking changes (specific endpoint problems)
-- Skills mode (multiple expert findings)
-
-❌ **Consider disabling for:**
-- Very large PRs (100+ findings might be overwhelming)
-- Exploratory draft PRs (prefer summary only)
-- Low-priority automated updates (reduce noise)
-
-### Log Output
-
-```bash
-Converting 15 findings to inline comments...
-Posting 12 inline code comments...
-✅ Posted 12 inline comments with code suggestions
-
-# Skipped 3 findings where line numbers couldn't be determined
-```
+Specialist findings are posted on the changed lines, and again in the summary. See [Inline comments and suggestions](./USER_GUIDE.md#inline-code-comments--suggestions) for how it works on each git host and when a commit button appears.
 
 ---
 
 ## Performance & Cost
 
-### Execution Speed
+![Number of AI calls in each mode for five changed files](../images/diagrams/review-depth.png)
 
-Skills run in **parallel** with intelligent batching:
+Each specialist adds one AI call per file. Specialists for the same file run at the same time. Files are processed two at a time, with a three-second pause between pairs to stay within rate limits.
 
-```
-Sequential (old): 10 files × 3 skills × 5s = 150s ❌
-Parallel (new):   10 files ÷ 3 batch × 5s = 17s ✅
+| Depth | Haiku 4.5 | Sonnet 4.6 | Opus 4.6 |
+|---|---:|---:|---:|
+| Standard | $0.008 | $0.024 | $0.040 |
+| Per file | $0.021 | $0.064 | $0.107 |
+| Per file, 2 specialists | $0.039 | $0.118 | $0.196 |
 
-Speed improvement: 85% faster
-```
-
-**How it works:**
-1. Process 3 files simultaneously (configurable)
-2. For each file, run all applicable skills in parallel
-3. Quality filter removes low-confidence findings
-4. Merge and synthesize results
-
-### Token Usage & Cost
-
-Skills increase token usage but provide specialized expertise:
-
-| Configuration | Tokens (est.) | Cost (Sonnet) | Speed | When to Use |
-|---|---|---|---|---|
-| No skills | 50K | $0.75 | Fast | Simple PRs |
-| 2 skills | 125K | $1.88 | Medium | Security-critical |
-| 3 skills | 165K | $2.48 | Medium | Comprehensive |
-| 5 skills | 225K | $3.38 | Slower | Mission-critical |
-
-**Cost breakdown (per file):**
-- Base review: ~5K tokens
-- Each skill adds: ~3-5K tokens
-- Quality filtering: removes 5-15% of waste
-
-**Example PR (10 files, 3 skills):**
-```
-Input tokens:  90,000  ($0.27)
-Output tokens: 75,000  ($1.13)
-Total cost:    $1.40
-
-Without skills: $0.50
-With skills:    $1.40 (280% increase)
-Value:          Specialized expertise worth it for critical PRs
-```
+Estimate for one review of 5 files and 300 changed lines, in US dollars. It assumes about 12 tokens per changed line, 400 output tokens per AI call and [Anthropic list prices](https://platform.claude.com/docs/en/about-claude/pricing) in December 2026. Every push to a pull request runs a new review. Try your own numbers in the [cost estimator](https://subzone.github.io/ad-ai-pr-reviewer/#cost), and read `ReviewEstimatedCost` after a run for the figure for that review.
 
 ### Cost Optimization
 
@@ -443,7 +260,7 @@ Value:          Specialized expertise worth it for critical PRs
 ```yaml
 # Security PRs only
 aiSkills: security
-# vs all skills - saves 70% tokens
+# vs all five skills
 ```
 
 **Strategy 2: Auto-detect only**
@@ -751,4 +568,4 @@ A: Yes, just remove from the `aiSkills` list or set `aiEnableSkills: false`.
 - [Main User Guide](./USER_GUIDE.md)
 - [FAQ](./FAQ.md)
 - [Anti-Hallucination Safeguards](./USER_GUIDE.md#anti-hallucination-safeguards)
-- [Cost Estimation](./USER_GUIDE.md#cost-estimation)
+- [Cost Estimation](./USER_GUIDE.md#cost-estimates)
