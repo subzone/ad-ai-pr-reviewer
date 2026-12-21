@@ -1,8 +1,11 @@
 # AI PR Reviewer
 
-**Automatic AI code reviews on GitHub, GitLab & Bitbucket — triggered directly from Azure DevOps pipelines.**
+**AI pull request review inside your own Azure DevOps pipeline, with the AI provider you already trust.**
 
-No extra servers. No webhooks to configure. One task, three providers, real Claude reviews posted as PR comments.
+- **Runs on your agent.** No third-party review service receives your code. It goes from your pipeline to the AI provider you choose.
+- **Use your existing cloud.** Anthropic, AWS Bedrock, Google Vertex AI, Azure AI Foundry, or your own LiteLLM proxy.
+- **No per-seat price.** The extension is free and MIT-licensed. You pay your AI provider for usage.
+- **Works where your code is.** Azure Repos, GitHub, GitLab and Bitbucket.
 
 ---
 
@@ -10,18 +13,50 @@ No extra servers. No webhooks to configure. One task, three providers, real Clau
 
 ### Step 1 &nbsp;·&nbsp; Store your secrets
 
-In Azure DevOps → **Pipelines → Library → Variable groups**, create a group (e.g. `ai-reviewer-secrets`) with two secret variables:
+In Azure DevOps → **Pipelines → Library → Variable groups**, create a group (e.g. `ai-reviewer-secrets`) with these secret variables:
 
 | Variable | Where to get it |
 |---|---|
 | `ANTHROPIC_API_KEY` | [console.anthropic.com](https://console.anthropic.com) → API Keys |
-| `GITHUB_PAT` / `GITLAB_PAT` / `BITBUCKET_PAT` | Your provider's token settings (see [setup guides](https://github.com/subzone/ad-ai-pr-reviewer/tree/main/docs)) |
+| `GITHUB_PAT` / `GITLAB_PAT` / `BITBUCKET_PAT` | Not needed for Azure Repos. Your provider's token settings (see [setup guides](https://github.com/subzone/ad-ai-pr-reviewer/tree/main/docs)) |
 
 ---
 
 ### Step 2 &nbsp;·&nbsp; Pick your provider and copy the pipeline
 
 Click the section for your git host:
+
+<details open>
+<summary><strong>🔷 Azure Repos</strong></summary>
+
+No access token, repository name or PR number needed: the task uses the pipeline's own identity.
+
+```yaml
+trigger: none
+
+variables:
+- group: ai-reviewer-secrets   # contains ANTHROPIC_API_KEY
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: AiPrReviewer@1
+  inputs:
+    action: reviewPR
+    provider: azure-repos
+    enableAiReview: true
+    aiReviewMode: per-file     # enables inline comments
+    aiApiKey: $(ANTHROPIC_API_KEY)
+    aiModel: claude-sonnet-4-6
+```
+
+Two one-time settings ([full guide](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_AZURE_REPOS.md)):
+
+1. **Run on every PR:** Project settings → Repositories → your repo → Policies → your target branch → Build validation → add this pipeline. Azure Repos ignores `pr:` triggers in YAML.
+2. **Allow comments:** Project settings → Repositories → your repo → Security → *&lt;project&gt; Build Service* → set **Contribute to pull requests** to *Allow*.
+
+</details>
 
 <details>
 <summary><strong>🐙 GitHub</strong></summary>
@@ -57,12 +92,14 @@ steps:
 <details>
 <summary><strong>🦊 GitLab (cloud)</strong></summary>
 
+Azure Pipelines cannot start a YAML pipeline from a GitLab pull request. Keep this YAML in a repository Azure Pipelines supports, then run it with the PR number, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline).
+
 ```yaml
 trigger: none
 
-pr:
-  branches:
-    include: [main]
+parameters:
+- name: prNumber
+  type: number
 
 variables:
 - group: ai-reviewer-secrets   # contains GITLAB_PAT + ANTHROPIC_API_KEY
@@ -77,7 +114,7 @@ steps:
     provider: gitlab
     accessToken: $(GITLAB_PAT)
     repository: mygroup/myproject     # ← change this
-    prNumber: $(System.PullRequest.PullRequestNumber)
+    prNumber: ${{ parameters.prNumber }}
     enableAiReview: true
     aiApiKey: $(ANTHROPIC_API_KEY)
     aiModel: claude-sonnet-4-6
@@ -88,12 +125,14 @@ steps:
 <details>
 <summary><strong>🦊 GitLab (self-hosted)</strong></summary>
 
+Azure Pipelines cannot start a YAML pipeline from a GitLab pull request. Keep this YAML in a repository Azure Pipelines supports, then run it with the PR number, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline).
+
 ```yaml
 trigger: none
 
-pr:
-  branches:
-    include: [main]
+parameters:
+- name: prNumber
+  type: number
 
 variables:
 - group: ai-reviewer-secrets   # contains GITLAB_PAT + ANTHROPIC_API_KEY
@@ -109,7 +148,7 @@ steps:
     accessToken: $(GITLAB_PAT)
     repository: mygroup/myproject             # ← change this
     serverUrl: https://gitlab.mycompany.com   # ← change this
-    prNumber: $(System.PullRequest.PullRequestNumber)
+    prNumber: ${{ parameters.prNumber }}
     enableAiReview: true
     aiApiKey: $(ANTHROPIC_API_KEY)
     aiModel: claude-sonnet-4-6
@@ -153,12 +192,14 @@ steps:
 <details>
 <summary><strong>🏢 Bitbucket Server / Data Center</strong></summary>
 
+Azure Pipelines cannot start a YAML pipeline from a Bitbucket Server pull request. Keep this YAML in a repository Azure Pipelines supports, then run it with the PR number, by hand or through the [Runs API](https://learn.microsoft.com/rest/api/azure/devops/pipelines/runs/run-pipeline).
+
 ```yaml
 trigger: none
 
-pr:
-  branches:
-    include: [main]
+parameters:
+- name: prNumber
+  type: number
 
 variables:
 - group: ai-reviewer-secrets   # contains BITBUCKET_PAT + ANTHROPIC_API_KEY
@@ -174,7 +215,7 @@ steps:
     accessToken: $(BITBUCKET_PAT)
     repository: MYPROJECT/myrepo              # ← PROJECT_KEY/repo-slug
     serverUrl: https://bitbucket.mycompany.com  # ← change this
-    prNumber: $(System.PullRequest.PullRequestNumber)
+    prNumber: ${{ parameters.prNumber }}
     enableAiReview: true
     aiApiKey: $(ANTHROPIC_API_KEY)
     aiModel: claude-sonnet-4-6
@@ -189,7 +230,8 @@ steps:
 1. In Azure DevOps → **Pipelines → New pipeline**
 2. Connect to your repository
 3. Choose **Existing YAML file** and point to your file
-4. Open a pull request → the pipeline runs and posts the AI review
+4. Azure Repos: add the build validation policy above
+5. Open a pull request → the pipeline runs and posts the AI review
 
 ---
 
@@ -377,6 +419,7 @@ After `reviewPR` or `createPR`, downstream steps can read:
 
 | Provider | Create PR | AI Review | Comment | Self-hosted |
 |---|---|---|---|---|
+| Azure Repos | ✅ | ✅ | ✅ | Azure DevOps Server (untested) |
 | GitHub | ✅ | ✅ | ✅ | GitHub Enterprise ✅ |
 | GitLab | ✅ | ✅ | ✅ | ✅ via `serverUrl` |
 | Bitbucket Cloud | ✅ | ✅ | ✅ | — |
@@ -384,12 +427,27 @@ After `reviewPR` or `createPR`, downstream steps can read:
 
 ---
 
+## Where your code goes
+
+| What | Sent to |
+|---|---|
+| PR title, description and diff | The AI provider you configure |
+| Files the AI opens or searches, only if `aiEnableTools` is on | The same AI provider |
+| Review comments | Your git host |
+
+The extension has no backend and collects no telemetry. Retention and training terms are those of your AI provider. Diffs can contain secrets, so run secret scanning as well.
+
+AI review can miss problems and be misled by the content of a pull request. Keep a human reviewer, and do not use the verdict as your only merge gate.
+
+---
+
 ## Documentation
 
+- [Azure Repos setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_AZURE_REPOS.md)
 - [GitHub setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_GITHUB.md)
 - [GitLab setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_GITLAB.md)
 - [Bitbucket setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_BITBUCKET.md)
-- [Azure DevOps setup](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_ADO.md)
+- [Pipelines and variable groups](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/SETUP_ADO.md)
 - [User guide](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/USER_GUIDE.md) — all actions, models, cost estimates
 - [Troubleshooting](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/TROUBLESHOOTING.md)
 - [FAQ](https://github.com/subzone/ad-ai-pr-reviewer/blob/main/docs/FAQ.md)

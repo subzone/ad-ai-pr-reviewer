@@ -55,6 +55,7 @@ export interface SkillFinding {
   file: string;
   diffLines?: string;
   suggestion?: string;
+  replacementCode?: string;
   confidence?: number;  // 0-1
 }
 
@@ -762,7 +763,8 @@ function buildSkillUserPrompt(
   lines.push(`\`\`\``);
   lines.push(`\nAnalyze the above diff for ${skill.focus.toLowerCase()}.`);
   lines.push(`IMPORTANT: Do NOT report findings on lines that are purely comments (lines starting with //, #, /*, *, or <!-- after the diff prefix). Comments are not executable code.`);
-  lines.push(`Return JSON: {"findings": [{"severity": "...", "category": "...", "title": "...", "description": "...", "file": "${file}", "diffLines": "...", "suggestion": "..."}]}`);
+  lines.push(`Return JSON: {"findings": [{"severity": "...", "category": "...", "title": "...", "description": "...", "file": "${file}", "diffLines": "...", "suggestion": "how to fix, in words", "replacementCode": "..."}]}`);
+  lines.push(`"replacementCode" is optional and is committed with one click: include it only when diffLines is exactly one added (+) line and you can give the exact code that replaces it. Never put prose, markdown or a leading + in it.`);
   
   return lines.join('\n');
 }
@@ -800,6 +802,7 @@ const SkillFindingSchema = z.object({
   description: z.string().optional(),
   diffLines: z.string().optional(),
   suggestion: z.string().optional(),
+  replacementCode: z.string().optional().catch(undefined),
   confidence: z.number().optional(),
 }).passthrough();
 
@@ -887,6 +890,7 @@ export function parseSkillResponse(text: string, file: string, skill: ReviewSkil
       file: file,
       diffLines: f.diffLines,
       suggestion: f.suggestion,
+      replacementCode: f.replacementCode,
       confidence: f.confidence,
     }));
     return { findings, reasoning: parsed.reasoning };

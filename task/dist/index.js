@@ -38,20 +38,21 @@ const base_1 = require("./providers/base");
 const github_1 = require("./providers/github");
 const gitlab_1 = require("./providers/gitlab");
 const bitbucket_1 = require("./providers/bitbucket");
+const azureRepos_1 = require("./providers/azureRepos");
 const reviewer_1 = require("./ai/reviewer");
 async function run() {
     try {
         // ── Inputs ───────────────────────────────────────────────────────────────
         const action = tl.getInput('action', true);
         const provider = tl.getInput('provider', true);
-        const accessToken = tl.getInput('accessToken', true);
-        const repository = tl.getInput('repository', true);
-        const serverUrl = tl.getInput('serverUrl', false);
+        let accessToken = tl.getInput('accessToken', false);
+        let repository = tl.getInput('repository', false);
+        let serverUrl = tl.getInput('serverUrl', false);
         const sourceBranch = tl.getInput('sourceBranch', false) ?? '';
         const targetBranch = tl.getInput('targetBranch', false) ?? 'main';
         const prTitle = tl.getInput('prTitle', false) ?? `${sourceBranch}: automated PR`;
         const prDescription = tl.getInput('prDescription', false) ?? '';
-        const prNumberRaw = tl.getInput('prNumber', false);
+        let prNumberRaw = tl.getInput('prNumber', false);
         const commentBody = tl.getInput('commentBody', false) ?? '';
         const failOnExistingPR = tl.getBoolInput('failOnExistingPR', false);
         const enableAiReview = tl.getBoolInput('enableAiReview', false);
@@ -67,6 +68,17 @@ async function run() {
         const aiSkillAutoDetect = tl.getBoolInput('aiSkillAutoDetect', false);
         const aiEnableInlineComments = tl.getBoolInput('aiEnableInlineComments', false);
         const repositoryPath = tl.getVariable('Build.SourcesDirectory') || process.cwd();
+        if (provider === 'azure-repos') {
+            const resolved = (0, azureRepos_1.resolveAzureReposInputs)({ accessToken, repository, serverUrl, prNumber: prNumberRaw }, (name) => tl.getVariable(name), () => tl.getEndpointAuthorizationParameter('SystemVssConnection', 'AccessToken', true));
+            accessToken = resolved.accessToken;
+            repository = resolved.repository;
+            serverUrl = resolved.serverUrl;
+            prNumberRaw = resolved.prNumber;
+        }
+        if (!accessToken)
+            throw new Error('Input required: accessToken');
+        if (!repository)
+            throw new Error('Input required: repository');
         // ── AI provider config ────────────────────────────────────────────────────
         const aiProviderConfig = enableAiReview
             ? buildAiProviderConfig()
@@ -388,6 +400,8 @@ function buildProvider(provider, accessToken, serverUrl) {
                 throw new Error('Server URL is required for Bitbucket Server.');
             }
             return new bitbucket_1.BitbucketProvider(config, true);
+        case 'azure-repos':
+            return new azureRepos_1.AzureReposProvider(config);
         default:
             throw new Error(`Unknown provider: ${provider}`);
     }
@@ -395,6 +409,9 @@ function buildProvider(provider, accessToken, serverUrl) {
 function requirePrNumber(raw) {
     if (!raw || !raw.trim()) {
         throw new Error('Pull Request Number is required for this action.');
+    }
+    if ((0, azureRepos_1.isUnresolvedMacro)(raw)) {
+        throw new Error(`Pull Request Number is not set: ${raw} has no value in this run. Start the pipeline from a pull request, or pass the number explicitly.`);
     }
     const num = parseInt(raw, 10);
     if (isNaN(num) || num <= 0) {

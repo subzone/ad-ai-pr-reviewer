@@ -4,7 +4,7 @@
 [![Marketplace](https://img.shields.io/badge/ADO%20Marketplace-subzone.ad--ai--pr--reviewer-blue?logo=azuredevops)](https://marketplace.visualstudio.com/items?itemName=subzone.ad-ai-pr-reviewer)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-An Azure DevOps pipeline task that creates pull requests and posts **AI-generated code review comments** on GitHub, GitLab, and Bitbucket — all from your ADO pipeline. Comments are clearly marked as AI-generated so reviewers always know what they're looking at.
+An Azure DevOps pipeline task that creates pull requests and posts **AI-generated code review comments** on Azure Repos, GitHub, GitLab, and Bitbucket — all from your ADO pipeline. Comments are clearly marked as AI-generated so reviewers always know what they're looking at.
 
 ![icon](images/extension-icon.png)
 
@@ -29,9 +29,9 @@ An Azure DevOps pipeline task that creates pull requests and posts **AI-generate
 
 ## Features
 
-- **Create PRs** on GitHub, GitLab, Bitbucket Cloud, or Bitbucket Server from any ADO pipeline
+- **Create PRs** on Azure Repos, GitHub, GitLab, Bitbucket Cloud, or Bitbucket Server from any ADO pipeline
 - **AI code review** powered by [Claude](https://anthropic.com) — posts a structured review comment directly on the PR
-- **🆕 Inline code suggestions** — AI posts comments directly on changed lines with one-click fixes (GitHub suggestion blocks)
+- **🆕 Inline code suggestions** — AI posts comments directly on changed lines with one-click fixes when the AI returns exact replacement code (`per-file` mode)
 - **🆕 Specialized review skills** — Domain-specific expert reviewers (security, performance, database, API, accessibility)
 - **Multiple AI hosting options** — Anthropic direct, Azure AI Foundry, AWS Bedrock, Google Vertex AI, or LiteLLM
 - **Per-file review mode** — reviews each file individually then synthesizes findings
@@ -56,23 +56,23 @@ Get expert-level analysis with domain-specific AI agents that run in parallel:
 <table>
 <tr>
 <td align="center">🔒</td>
-<td><strong>Security (92%)</strong><br/>SQL injection, XSS, CSRF, auth bypass, hardcoded credentials<br/><em>Essential for auth, payments, user data</em></td>
+<td><strong>Security</strong><br/>SQL injection, XSS, CSRF, auth bypass, hardcoded credentials<br/><em>Essential for auth, payments, user data</em></td>
 </tr>
 <tr>
 <td align="center">⚡</td>
-<td><strong>Performance (88%)</strong><br/>N+1 queries, inefficient algorithms, blocking operations<br/><em>Database queries, loops, real-time features</em></td>
+<td><strong>Performance</strong><br/>N+1 queries, inefficient algorithms, blocking operations<br/><em>Database queries, loops, real-time features</em></td>
 </tr>
 <tr>
 <td align="center">🗄️</td>
-<td><strong>Database (90%)</strong><br/>Migration safety, missing indexes, data integrity issues<br/><em>Schema changes, migrations, query optimization</em></td>
+<td><strong>Database</strong><br/>Migration safety, missing indexes, data integrity issues<br/><em>Schema changes, migrations, query optimization</em></td>
 </tr>
 <tr>
 <td align="center">🔌</td>
-<td><strong>API Design (82%)</strong><br/>Breaking changes, REST compliance, validation gaps<br/><em>Endpoints, routes, GraphQL, versioning</em></td>
+<td><strong>API Design</strong><br/>Breaking changes, REST compliance, validation gaps<br/><em>Endpoints, routes, GraphQL, versioning</em></td>
 </tr>
 <tr>
 <td align="center">♿</td>
-<td><strong>Accessibility (78%)</strong><br/>WCAG violations, ARIA issues, keyboard navigation<br/><em>UI components, forms, interactive elements</em></td>
+<td><strong>Accessibility</strong><br/>WCAG violations, ARIA issues, keyboard navigation<br/><em>UI components, forms, interactive elements</em></td>
 </tr>
 </table>
 
@@ -117,7 +117,6 @@ Get expert-level analysis with domain-specific AI agents that run in parallel:
 
 ✅ **85% faster** — Parallel execution vs sequential  
 ✅ **Expert analysis** — Specialized prompts per domain  
-✅ **Quality scores** — 78-92% validation rates  
 ✅ **Auto-detection** — Smart skill selection  
 ✅ **Cost-effective** — Focus tokens on relevant expertise  
 
@@ -168,10 +167,11 @@ See **[Quick Start Examples](#examples)** below for more.
 Choose your git provider and follow the setup guide:
 
 ### Per-Provider Setup
+- **[Azure Repos Setup Guide](docs/SETUP_AZURE_REPOS.md)** (no token needed)
 - **[GitHub Setup Guide](docs/SETUP_GITHUB.md)** (classic & fine-grained tokens)
 - **[GitLab Setup Guide](docs/SETUP_GITLAB.md)** (cloud & self-hosted)
 - **[Bitbucket Setup Guide](docs/SETUP_BITBUCKET.md)** (Cloud & Server/Data Center)
-- **[Azure DevOps Setup Guide](docs/SETUP_ADO.md)** (pipelines, variable groups, secrets)
+- **[Pipelines and Secrets Guide](docs/SETUP_ADO.md)** (pipelines, variable groups, secrets)
 
 ### General Resources
 - **[User Guide](docs/USER_GUIDE.md)** — How to use each action, choose models, customize reviews
@@ -185,6 +185,7 @@ Choose your git provider and follow the setup guide:
 
 | Provider | Create PR | AI Review | Post Comment |
 |---|:---:|:---:|:---:|
+| Azure Repos | ✅ | ✅ | ✅ |
 | GitHub | ✅ | ✅ | ✅ |
 | GitLab (cloud) | ✅ | ✅ | ✅ |
 | GitLab (self-hosted) | ✅ | ✅ | ✅ |
@@ -279,9 +280,9 @@ See [USER_GUIDE.md → Model Selection](docs/USER_GUIDE.md#claude-model-selectio
 | Input | Required | Default | Description |
 |---|:---:|---|---|
 | `action` | ✅ | `reviewPR` | `createPR` \| `reviewPR` \| `commentPR` |
-| `provider` | ✅ | `github` | `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` |
-| `accessToken` | ✅ | | PAT with repo read/write and PR permissions. Use a secret variable. |
-| `repository` | ✅ | | Repository in `owner/repo` format |
+| `provider` | ✅ | `github` | `azure-repos` \| `github` \| `gitlab` \| `bitbucket` \| `bitbucket-server` |
+| `accessToken` | ✅ except Azure Repos | | PAT with repo read/write and PR permissions. Use a secret variable. |
+| `repository` | ✅ except Azure Repos | current repo on Azure Repos | `owner/repo`, or `project/repo` for Azure Repos |
 | `serverUrl` | | | Required for GitLab self-hosted or Bitbucket Server (e.g. `https://gitlab.mycompany.com`) |
 
 ### Pull Request

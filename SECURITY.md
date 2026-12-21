@@ -4,7 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 0.0.x | ✅ |
+| Latest 1.x release | ✅ |
+| Older releases | ❌ |
 
 ## Reporting a Vulnerability
 
@@ -26,4 +27,8 @@ This task handles sensitive credentials (PATs, API keys). A few reminders:
 
 - **Always** store tokens in secret pipeline variables — never hard-code them in pipeline YAML
 - Tokens are passed via environment variables and are never logged or persisted by the task
-- The task does not transmit credentials anywhere other than the configured provider API and Anthropic API endpoints
+- The task sends credentials only to the configured git host and AI provider
+
+## AI Tools
+
+With `aiEnableTools: true` the model can read and search files in the checkout. Pull request content is untrusted and can influence the model, so the tools run no shell and refuse paths and symlinks outside the repository or inside `.git`. Anything they read is sent to your AI provider and may be quoted in PR comments. Leave the option off for pull requests from people you do not trust.

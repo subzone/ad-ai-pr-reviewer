@@ -2,11 +2,14 @@
   "id": "a3f8c2d1-7b4e-4a9f-8c6d-2e1f0a4b3c5d",
   "name": "AiPrReviewer",
   "friendlyName": "AI PR Reviewer",
-  "description": "Create pull requests and post AI-generated review comments on GitHub, GitLab, or Bitbucket repositories.",
+  "description": "Review pull requests with AI on Azure Repos, GitHub, GitLab, or Bitbucket, or create and comment on them.",
   "author": "ad-ai-pr-reviewer",
   "helpMarkDown": "See [documentation](https://github.com/subzone/ad-ai-pr-reviewer) for configuration details.",
   "category": "Utility",
-  "visibility": ["Build", "Release"],
+  "visibility": [
+    "Build",
+    "Release"
+  ],
   "version": {
     "Major": 1,
     "Minor": 0,
@@ -53,6 +56,7 @@
       "groupName": "source",
       "helpMarkDown": "The version control provider hosting the repository.",
       "options": {
+        "azure-repos": "Azure Repos",
         "github": "GitHub",
         "gitlab": "GitLab",
         "bitbucket": "Bitbucket Cloud",
@@ -64,18 +68,18 @@
       "type": "string",
       "label": "Access Token",
       "defaultValue": "",
-      "required": true,
+      "required": false,
       "groupName": "source",
-      "helpMarkDown": "Personal Access Token (PAT) with repo/PR read+write permissions. Store this in a secret pipeline variable."
+      "helpMarkDown": "Required for GitHub, GitLab and Bitbucket: a token with repo/PR read+write permissions, stored in a secret variable. For Azure Repos, leave empty to use the pipeline's own token."
     },
     {
       "name": "repository",
       "type": "string",
       "label": "Repository",
       "defaultValue": "",
-      "required": true,
+      "required": false,
       "groupName": "source",
-      "helpMarkDown": "Repository in `owner/repo` format (e.g. `myorg/myrepo`). For Bitbucket Server, use `PROJECT_KEY/repo-slug`."
+      "helpMarkDown": "Required for GitHub, GitLab and Bitbucket: `owner/repo` (Bitbucket Server: `PROJECT_KEY/repo-slug`). For Azure Repos, leave empty for the current repository, or use `project/repo`."
     },
     {
       "name": "serverUrl",
@@ -84,8 +88,8 @@
       "defaultValue": "",
       "required": false,
       "groupName": "source",
-      "helpMarkDown": "Required for GitLab self-hosted or Bitbucket Server. Example: `https://gitlab.mycompany.com`. Leave empty for cloud providers.",
-      "visibleRule": "provider = gitlab || provider = bitbucket-server"
+      "helpMarkDown": "Required for GitLab self-hosted or Bitbucket Server. Example: `https://gitlab.mycompany.com`. Leave empty for cloud providers and Azure Repos.",
+      "visibleRule": "provider = gitlab || provider = bitbucket-server || provider = azure-repos"
     },
     {
       "name": "sourceBranch",
@@ -134,7 +138,7 @@
       "defaultValue": "",
       "required": false,
       "groupName": "pr",
-      "helpMarkDown": "The PR/MR number to review or comment on.",
+      "helpMarkDown": "The PR/MR number to review or comment on. For Azure Repos, leave empty to use the pull request that started the pipeline.",
       "visibleRule": "action = reviewPR || action = commentPR"
     },
     {
@@ -176,13 +180,13 @@
       "groupName": "ai",
       "helpMarkDown": "The AI hosting service to use for reviews.",
       "options": {
-        "anthropic":    "Anthropic (direct API)",
-        "azure":        "Azure AI Foundry (Claude models)",
+        "anthropic": "Anthropic (direct API)",
+        "azure": "Azure AI Foundry (Claude models)",
         "azure-openai": "Azure OpenAI Service (GPT / O-series models)",
-        "litellm":      "LiteLLM (self-hosted proxy)",
-        "bedrock":      "AWS Bedrock",
-        "vertex":       "Google Vertex AI",
-        "googleai":     "Google AI Studio",
+        "litellm": "LiteLLM (self-hosted proxy)",
+        "bedrock": "AWS Bedrock",
+        "vertex": "Google Vertex AI",
+        "googleai": "Google AI Studio",
         "githubmodels": "GitHub Models"
       },
       "visibleRule": "enableAiReview = true"
@@ -318,7 +322,7 @@
       "defaultValue": "true",
       "required": false,
       "groupName": "ai",
-      "helpMarkDown": "Post AI findings as inline comments directly on the changed code lines with suggested fixes. Makes reviews more actionable - developers can see issues at the exact location and accept suggestions with one click. Supports GitHub, GitLab, and Bitbucket.",
+      "helpMarkDown": "Post AI findings as inline comments on the changed lines. Requires per-file review mode. A one-click suggestion is added only when the AI returns exact replacement code for a single line. Supports Azure Repos, GitHub, GitLab, and Bitbucket.",
       "visibleRule": "enableAiReview = true"
     },
     {

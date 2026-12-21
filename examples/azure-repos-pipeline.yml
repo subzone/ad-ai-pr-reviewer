@@ -1,0 +1,22 @@
+# Reviews pull requests in Azure Repos. No PAT needed.
+# Start it with a Build validation branch policy: Azure Repos ignores `pr:` triggers in YAML.
+# Setup: docs/SETUP_AZURE_REPOS.md
+
+trigger: none
+
+variables:
+- group: ai-reviewer-secrets   # contains ANTHROPIC_API_KEY
+
+pool:
+  vmImage: ubuntu-latest
+
+steps:
+- task: AiPrReviewer@1
+  displayName: AI review
+  inputs:
+    action: reviewPR
+    provider: azure-repos
+    enableAiReview: true
+    aiReviewMode: per-file
+    aiApiKey: $(ANTHROPIC_API_KEY)
+    aiModel: claude-sonnet-4-6

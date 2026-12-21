@@ -39,6 +39,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.isOpenAiModel = isOpenAiModel;
 exports.normalizeAzureEndpoint = normalizeAzureEndpoint;
 exports.extractLineNumber = extractLineNumber;
+exports.getCommittableReplacement = getCommittableReplacement;
 exports.convertFindingsToComments = convertFindingsToComments;
 exports.reviewPullRequest = reviewPullRequest;
 exports.splitDiffByFile = splitDiffByFile;
@@ -47,6 +48,7 @@ const bedrock_sdk_1 = __importDefault(require("@anthropic-ai/bedrock-sdk"));
 const vertex_sdk_1 = __importDefault(require("@anthropic-ai/vertex-sdk"));
 const openai_1 = __importStar(require("openai"));
 const utils_1 = require("./utils");
+const tools_1 = require("./tools");
 // ── Azure Smart Adapter ────────────────────────────────────────────────────────
 /** Returns true if the model is an Azure OpenAI model (GPT / O-series). */
 function isOpenAiModel(model) {
@@ -332,122 +334,6 @@ const CODE_READING_TOOLS = [
         },
     },
 ];
-/**
- * Execute a tool call requested by the AI
- */
-async function executeTool(toolName, toolInput, repositoryPath) {
-    const fs = await Promise.resolve().then(() => __importStar(require('fs/promises')));
-    const path = await Promise.resolve().then(() => __importStar(require('path')));
-    const util = await Promise.resolve().then(() => __importStar(require('util')));
-    const exec = util.promisify((await Promise.resolve().then(() => __importStar(require('child_process')))).exec);
-    try {
-        switch (toolName) {
-            case 'read_full_file': {
-                const input = toolInput;
-                const filePath = path.join(repositoryPath, input.path);
-                // Security: prevent path traversal
-                const resolvedPath = path.resolve(filePath);
-                const resolvedRepo = path.resolve(repositoryPath);
-                if (!resolvedPath.startsWith(resolvedRepo)) {
-                    return `Error: Access denied - path outside repository: ${input.path}`;
-                }
-                try {
-                    const content = await fs.readFile(filePath, 'utf-8');
-                    const lines = content.split('\n');
-                    // Limit file size to prevent token overflow
-                    if (lines.length > 1000) {
-                        return `File is too large (${lines.length} lines). Use read_file_section to read specific sections.`;
-                    }
-                    // Add line numbers for reference
-                    const numberedContent = lines
-                        .map((line, idx) => `${String(idx + 1).padStart(4, ' ')}: ${line}`)
-                        .join('\n');
-                    return `File: ${input.path}\n\n${numberedContent}`;
-                }
-                catch (err) {
-                    return `Error reading file: ${err instanceof Error ? err.message : String(err)}`;
-                }
-            }
-            case 'read_file_section': {
-                const input = toolInput;
-                const filePath = path.join(repositoryPath, input.path);
-                // Security check
-                const resolvedPath = path.resolve(filePath);
-                const resolvedRepo = path.resolve(repositoryPath);
-                if (!resolvedPath.startsWith(resolvedRepo)) {
-                    return `Error: Access denied - path outside repository`;
-                }
-                try {
-                    const content = await fs.readFile(filePath, 'utf-8');
-                    const lines = content.split('\n');
-                    const start = Math.max(0, input.start_line - 1);
-                    const end = Math.min(lines.length, input.end_line);
-                    if (start >= lines.length) {
-                        return `Error: start_line ${input.start_line} exceeds file length (${lines.length} lines)`;
-                    }
-                    const section = lines.slice(start, end);
-                    const numberedSection = section
-                        .map((line, idx) => `${String(start + idx + 1).padStart(4, ' ')}: ${line}`)
-                        .join('\n');
-                    return `File: ${input.path} (lines ${input.start_line}-${end})\n\n${numberedSection}`;
-                }
-                catch (err) {
-                    return `Error reading file: ${err instanceof Error ? err.message : String(err)}`;
-                }
-            }
-            case 'search_codebase': {
-                const input = toolInput;
-                try {
-                    // Use grep for fast searching
-                    // -r = recursive, -n = line numbers, -I = skip binary files
-                    const grepCmd = input.file_pattern
-                        ? `cd "${repositoryPath}" && grep -rn --include="${input.file_pattern}" "${input.pattern.replace(/"/g, '\\"')}" . || true`
-                        : `cd "${repositoryPath}" && grep -rn -I "${input.pattern.replace(/"/g, '\\"')}" . || true`;
-                    const { stdout } = await exec(grepCmd, { maxBuffer: 1024 * 1024 }); // 1MB limit
-                    if (!stdout.trim()) {
-                        return `No matches found for pattern: ${input.pattern}`;
-                    }
-                    // Limit results to prevent token overflow
-                    const lines = stdout.trim().split('\n');
-                    if (lines.length > 50) {
-                        const truncated = lines.slice(0, 50).join('\n');
-                        return `Found ${lines.length} matches (showing first 50):\n${truncated}`;
-                    }
-                    return `Found ${lines.length} matches:\n${stdout.trim()}`;
-                }
-                catch (err) {
-                    return `Error searching codebase: ${err instanceof Error ? err.message : String(err)}`;
-                }
-            }
-            case 'list_directory': {
-                const input = toolInput;
-                const dirPath = path.join(repositoryPath, input.path);
-                // Security check
-                const resolvedPath = path.resolve(dirPath);
-                const resolvedRepo = path.resolve(repositoryPath);
-                if (!resolvedPath.startsWith(resolvedRepo)) {
-                    return `Error: Access denied - path outside repository`;
-                }
-                try {
-                    const entries = await fs.readdir(dirPath, { withFileTypes: true });
-                    const formatted = entries
-                        .map(entry => entry.isDirectory() ? `${entry.name}/` : entry.name)
-                        .sort()
-                        .join('\n');
-                    return `Contents of ${input.path}:\n${formatted}`;
-                }
-                catch (err) {
-                    return `Error listing directory: ${err instanceof Error ? err.message : String(err)}`;
-                }
-            }
-            default:
-                return `Error: Unknown tool: ${toolName}`;
-        }
-    }
-    catch (err) {
-        return `Error executing tool: ${err instanceof Error ? err.message : String(err)}`;
-    }
-}
 // ── Diff parsing utilities ─────────────────────────────────────────────────────
 /**
  * Parse diff and extract line number for a specific diffLines text.
@@ -472,7 +358,10 @@ function extractLineNumber(diff, file, diffLineText) {
         // Track current file
         if (line.startsWith('+++')) {
             const match = line.match(/^\+\+\+ b\/(.+)/);
-            if (match) {
+            if (!match) {
+                inCorrectFile = false; // deleted file: "+++ /dev/null"
+            }
+            else {
                 currentFile = match[1];
                 inCorrectFile = currentFile === file;
                 newLineNumber = 0;
@@ -518,6 +407,57 @@ function extractLineNumber(diff, file, diffLineText) {
     return null; // Line not found
 }
 /**
+ * Return code that is safe to offer as a one-click suggestion, or undefined.
+ * A suggestion overwrites the anchored line, so the finding must quote exactly that
+ * one added line, and the replacement must come from the code-only field.
+ */
+function getCommittableReplacement(finding, diff, lineNumber) {
+    const code = finding.replacementCode;
+    if (typeof code !== 'string' || !code.trim() || code.includes('```'))
+        return undefined;
+    const quoted = (finding.diffLines ?? '').split('\n').filter(l => l.trim());
+    if (quoted.length !== 1)
+        return undefined;
+    const original = getAddedLine(diff, finding.file, lineNumber);
+    if (original === null)
+        return undefined;
+    const quotedText = quoted[0].replace(/^[+\- ]/, '').trim();
+    if (quoted[0].startsWith('-') || original.trim() !== quotedText)
+        return undefined;
+    let replacement = code.replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, '');
+    // Models often drop the indentation; restore it so Python and YAML stay valid.
+    const indent = original.match(/^\s*/)[0];
+    if (indent && !/^\s/.test(replacement)) {
+        replacement = replacement.split('\n').map(l => (l.trim() ? indent + l : l)).join('\n');
+    }
+    return replacement === original.replace(/\s+$/, '') ? undefined : replacement;
+}
+/** Content of an added line in the new version of a file, or null if that line was not added. */
+function getAddedLine(diff, file, lineNumber) {
+    let inFile = false;
+    let inHunk = false;
+    let current = 0;
+    for (const line of diff.split('\n')) {
+        if (line.startsWith('diff --git ')) {
+            inFile = false;
+            inHunk = false;
+        }
+        else if (!inHunk && line.startsWith('+++ ')) {
+            inFile = line === `+++ b/${file}`;
+        }
+        else if (line.startsWith('@@')) {
+            inHunk = true;
+            current = parseInt(line.match(/\+(\d+)/)?.[1] ?? '0', 10) - 1;
+        }
+        else if (inFile && inHunk && (line.startsWith('+') || line.startsWith(' '))) {
+            current++;
+            if (current === lineNumber)
+                return line.startsWith('+') ? line.slice(1) : null;
+        }
+    }
+    return null;
+}
+/**
  * Convert structured findings to inline review comments.
  *
  * @param findings - Structured findings from AI review
@@ -545,12 +485,15 @@ function convertFindingsToComments(findings, diff) {
             info: '📝',
         }[finding.severity];
         const categoryLabel = finding.category.replace(/-/g, ' ').toUpperCase();
-        const body = `${severityEmoji} **${finding.severity.toUpperCase()} - ${categoryLabel}**\n\n**${finding.title}**\n\n${finding.description}`;
+        let body = `${severityEmoji} **${finding.severity.toUpperCase()} - ${categoryLabel}**\n\n**${finding.title}**\n\n${finding.description}`;
+        if (finding.suggestion) {
+            body += `\n\n**How to fix:** ${finding.suggestion}`;
+        }
         comments.push({
             path: finding.file,
             line: lineNumber,
             body,
-            suggestion: finding.suggestion,
+            suggestion: getCommittableReplacement(finding, diff, lineNumber),
         });
     }
     return comments;
@@ -793,10 +736,17 @@ Return ONLY a valid JSON object with this exact structure:
       "description": "Detailed explanation referencing visible diff",
       "file": "${file}",
       "diffLines": "Exact diff line(s) being discussed - MANDATORY",
-      "suggestion": "How to fix (optional)"
+      "suggestion": "How to fix, in words (optional)",
+      "replacementCode": "Exact code that replaces the quoted line (optional)"
     }
   ]
 }
+
+RULES FOR replacementCode:
+- Developers can commit it with one click, so it must be valid code, never prose or markdown
+- Only include it when diffLines is exactly ONE added (+) line and the replacement alone fixes the issue
+- Keep the original indentation; do not include a leading + or code fences
+- Otherwise omit it and explain the fix in "suggestion"
 
 If no issues found, return:
 {
@@ -888,7 +838,7 @@ Analyze the above diff and return valid JSON following the schema.`;
                 const toolInput = block.input;
                 const toolUseId = block.id;
                 console.log(`\n🔧 Tool Call [${file}]: ${toolName}(${JSON.stringify(toolInput)})`);
-                const result = await executeTool(toolName, toolInput, options.repositoryPath);
+                const result = await (0, tools_1.executeTool)(toolName, toolInput, options.repositoryPath);
                 // Limit result size to prevent token overflow
                 const truncatedResult = result.length > 5000
                     ? result.substring(0, 5000) + '\n\n... (truncated)'
@@ -1757,6 +1707,7 @@ function parseStructuredResponse(responseText, file) {
             file: f.file || file,
             diffLines: f.diffLines || f.diff_lines, // Support snake_case too
             suggestion: f.suggestion,
+            replacementCode: f.replacementCode,
         }));
         // Build metadata
         const severityCounts = findings.reduce((acc, f) => {

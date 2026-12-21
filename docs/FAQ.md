@@ -8,7 +8,7 @@ Quick answers to common questions about the AI PR Reviewer plugin.
 
 ### What does this plugin do?
 
-It's an Azure DevOps task that creates pull requests and posts AI-generated code review comments on GitHub, GitLab, and Bitbucket. Three main actions:
+It's an Azure DevOps task that creates pull requests and posts AI-generated code review comments on Azure Repos, GitHub, GitLab, and Bitbucket. Three main actions:
 - **createPR** — Create PR + optionally get AI review
 - **reviewPR** — Review existing PR with AI
 - **commentPR** — Post manual comments
@@ -17,6 +17,7 @@ It's an Azure DevOps task that creates pull requests and posts AI-generated code
 
 ### Which git providers does it support?
 
+✅ **Azure Repos**
 ✅ **GitHub** (cloud)
 ✅ **GitLab** (cloud and self-hosted via `serverUrl`)
 ✅ **Bitbucket Cloud**
@@ -26,20 +27,9 @@ It's an Azure DevOps task that creates pull requests and posts AI-generated code
 
 ### Which AI models can I use?
 
-Only **Claude** (Anthropic). Three models available:
-- **Claude Opus 4.6** — Most capable, best for complex reviews
-- **Claude Sonnet 4.6** — Balanced, recommended
-- **Claude Haiku 4.5** — Fastest, good for high-volume
+Claude is the default and the most tested: Opus 4.6, Sonnet 4.6 (recommended) and Haiku 4.5, through Anthropic, AWS Bedrock, Google Vertex AI, Azure AI Foundry or a LiteLLM proxy.
 
-*We're not licensed to integrate with OpenAI, Gemini, or other AI providers.*
-
----
-
-### Do you integrate with other AI APIs (OpenAI, etc.)?
-
-Not currently. We use Anthropic's Claude API exclusively.
-
-If you need OpenAI or another provider, please create a [GitHub issue](https://github.com/subzone/ad-ai-pr-reviewer/issues) — we'd consider it!
+The task also accepts `azure-openai`, `googleai` and `githubmodels` as `aiProvider`.
 
 ---
 
@@ -314,11 +304,11 @@ See [USER_GUIDE.md → AI Tool Calling](./USER_GUIDE.md#ai-tool-calling) for det
 
 **Review skills** (v0.3.5+) are domain-specific AI agents that provide expert analysis:
 
-🔒 **Security** (92%) - SQL injection, XSS, auth bypass, hardcoded credentials
-⚡ **Performance** (88%) - N+1 queries, inefficient algorithms, blocking operations
-🗄️ **Database** (90%) - Migration safety, missing indexes, data integrity
-🔌 **API Design** (82%) - Breaking changes, REST compliance, error handling
-♿ **Accessibility** (78%) - WCAG violations, ARIA, keyboard navigation
+🔒 **Security** - SQL injection, XSS, auth bypass, hardcoded credentials
+⚡ **Performance** - N+1 queries, inefficient algorithms, blocking operations
+🗄️ **Database** - Migration safety, missing indexes, data integrity
+🔌 **API Design** - Breaking changes, REST compliance, error handling
+♿ **Accessibility** - WCAG violations, ARIA, keyboard navigation
 
 **Quick setup:**
 ```yaml
@@ -738,24 +728,15 @@ Or conditionally:
 
 ## Security & Privacy
 
-### Are my code and tokens secure?
+### Where does my code go?
 
-Yes. Here's what happens:
-1. Token is **never logged** (ADO masks secrets)
-2. Code diff is sent **directly to Anthropic**
-3. Anthropic may use it for service improvement (configurable)
-4. We don't store tokens or diffs
+The PR title, description and diff go from your pipeline agent to the AI provider you configure. With `aiEnableTools: true`, files the AI opens or searches go there too. Comments go to your git host. There is no backend and no telemetry, and tokens are not logged.
 
 ---
 
-### Does Anthropic see my code?
+### Does the AI provider keep my code?
 
-Yes, API calls send the diff to Anthropic to generate reviews.
-
-**Privacy options:**
-- Self-hosted instances (Bitbucket,GitLab) keep internal traffic on your network
-- GitHub/GitLab Cloud traffic goes via Anthropic API
-- Check Anthropic's privacy policy at [anthropic.com/legal](https://www.anthropic.com/legal)
+That depends on your agreement with the provider. Check its data retention and training terms. To stay inside your own cloud account, use AWS Bedrock, Google Vertex AI or Azure AI Foundry.
 
 ---
 

@@ -6,3 +6,4 @@ task/node_modules/
 task/coverage/
 .env
 .DS_Store
+task/.taskkey

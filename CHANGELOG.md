@@ -7,6 +7,19 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+- AI code search no longer runs through a shell. With `aiEnableTools: true`, a search pattern written by the model could execute commands on the build agent. Affects releases up to 1.1.4; `aiEnableTools` is off by default
+- AI file tools now refuse symlinks that leave the repository, sibling directories with a matching name prefix, and anything in `.git`
+
+### Added
+- **Azure Repos support** (`provider: azure-repos`): review, create and comment on pull requests using the pipeline's own identity, with no PAT, repository name or PR number to configure
+
+### Fixed
+- One-click suggestions contained advice in prose, so committing one replaced code with English text. They now appear only for exact, single-line replacement code; advice moves into the comment
+- Inline comments could be anchored to the wrong line when a deleted file followed the target file
+- An unset PR number variable now gives a clear error
+- GitLab and Bitbucket Server quick starts no longer show PR triggers that Azure Pipelines does not support
+
 ### Added
 - **🎯 Specialized Review Skills System**: Complete skill-based review architecture
   - 5 built-in expert skills: Security, Performance, Database, API Design, Accessibility
