@@ -573,6 +573,7 @@ async function executeSkill(skill, file, diff, client, options) {
             skillName: skill.name,
             findings: [],
             failed: true,
+            error,
             executionTime: Date.now() - startTime,
             qualityMetrics: {
                 totalFindings: 0,

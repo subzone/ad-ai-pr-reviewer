@@ -129,6 +129,28 @@ describe('reviewPullRequest verdict', () => {
       .toMatchObject({ verdict: 'needs-work', complete: false });
   });
 
+  describe('with skills', () => {
+    const skills = { enableSkills: true, skills: ['security', 'performance'], skillAutoDetect: false };
+    const two = { ...skills, diff: change('a.ts') + change('b.ts') };
+
+    it('fails when every skill call fails', async () => {
+      review = () => ({ status: 400 });
+      await expect(run(two)).rejects.toMatchObject({ status: 400 });
+    });
+
+    it.each([401, 403, 404])('fails when one skill call gets HTTP %s', async (status) => {
+      review = ({ system }) => (system.includes('security engineer') ? { status } : { text: json() });
+      await expect(run(skills)).rejects.toMatchObject({ status });
+    });
+
+    it('keeps the other files when all skills fail on one', async () => {
+      review = ({ user }) => (user.includes('b.ts') ? { status: 400 } : { text: json() });
+      const r = await run(two);
+      expect(r).toMatchObject({ verdict: 'needs-work', complete: false });
+      expect(r.fullComment).toContain('check by hand: `b.ts`');
+    });
+  });
+
   it('reports files it left out or read in part, but not lock files', async () => {
     review = () => ({ text: json() });
     const r = await run({ diff: change('a.ts', 200) + change('test/b.md') + change('yarn.lock'), maxFiles: 1 });

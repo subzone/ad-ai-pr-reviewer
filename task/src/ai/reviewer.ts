@@ -812,8 +812,7 @@ async function reviewPerFile(
         } catch (err) {
           // One bad file should not lose the rest. A bad key or model fails every
           // file, and then the task must fail too.
-          const status = (err as { status?: number }).status;
-          if (status === 401 || status === 403 || status === 404 || ++callErrors === selected.length) throw err;
+          if (isRejected(err) || ++callErrors === selected.length) throw err;
           console.log(`##[warning]AI call failed for ${analysis.file}: ${(err as Error).message}`);
           return {
             file: analysis.file,
@@ -889,6 +888,11 @@ async function reviewPerFile(
   result.structuredFindings = allStructuredFindings;
 
   return result;
+}
+
+/** The key, its permissions or the model name is wrong, so every other call fails too. */
+function isRejected(err: unknown): boolean {
+  return [401, 403, 404].includes((err as { status?: number })?.status ?? 0);
 }
 
 async function reviewSingleFile(
@@ -1269,6 +1273,14 @@ async function reviewFileWithSkills(
     }
   );
   
+  // One failed skill leaves the review incomplete. A rejected key or model, or no
+  // skill getting through, means the file was not reviewed: the caller decides.
+  const errors = skillResults
+    .filter((r: { error?: unknown }) => r.error)
+    .map((r: { error?: unknown }) => r.error);
+  const rejected = errors.find(isRejected);
+  if (rejected || errors.length === skillResults.length) throw rejected ?? errors[0];
+
   // Merge results
   const merged = mergeSkillResults(skillResults);
   
