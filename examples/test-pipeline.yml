@@ -12,6 +12,7 @@
 #                        (leave empty to skip Job 1)
 
 trigger: none   # manual only
+pr: none        # the test opens a PR itself, which would start another run
 
 pool:
   vmImage: ubuntu-latest
@@ -122,7 +123,8 @@ stages:
                 echo "Error response: $BODY"
                 exit 1
               fi
-              SHA=$(echo "$BODY" | jq -r '.commit.sha')
+              # Branch from the commit under test, so the test PR carries this YAML
+              SHA="$(Build.SourceVersion)"
               echo "SHA: $SHA"
 
               # Create test branch
