@@ -89,6 +89,10 @@ class GitLabProvider {
             }
         }
     }
+    async getTitle(options) {
+        const { data } = await this.client.get(`/projects/${this.encodeProject(options.repository)}/merge_requests/${options.prNumber}`);
+        return data.title;
+    }
     async getDiff(options) {
         const projectId = this.encodeProject(options.repository);
         const files = [];

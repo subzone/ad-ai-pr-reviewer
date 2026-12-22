@@ -302,7 +302,7 @@ Set after `reviewPR` or `createPR`:
 | Any high or medium | `needs-work` |
 | Only low, informational, or none | `lgtm` |
 
-A file whose review failed, or whose answer was cut off, never counts as clean: the verdict is at least `needs-work`, and the comment names the file.
+A file whose review failed, or whose answer was cut off, never counts as clean: the verdict is at least `needs-work`, and the comment names the file. A pull request with no diff also gives `needs-work`, with `ReviewComplete` set to `false`, because nothing was reviewed.
 
 Files over `aiMaxFiles`, files that are too large, and files read only in part are named in the comment and set `ReviewComplete` to `false`. They do not change the verdict, which covers only what was read. Lock files, binaries and generated files are left out on purpose and are not reported.
 

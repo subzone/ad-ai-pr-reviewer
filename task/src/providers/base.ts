@@ -50,6 +50,7 @@ export interface Provider {
   findExistingPR(repository: string, sourceBranch: string, targetBranch: string): Promise<PullRequest | null>;
   postComment(options: PostCommentOptions): Promise<void>;
   getDiff(options: GetDiffOptions): Promise<string>;
+  getTitle(options: GetDiffOptions): Promise<string>;
   postReviewComments?(options: PostReviewCommentsOptions): Promise<void>;  // Optional for inline comments
 }
 

@@ -7,6 +7,16 @@ This project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The AI is told to grade optional hardening as low or info, so advice alone should not give `needs-work`
+
+### Fixed
+- `reviewPR` sent the AI a placeholder instead of the pull request's own title
+- `per-file` mode: one failed AI call stopped the whole review. The other files are now reviewed and the comment names the failed one. The task still fails if every call fails, or if the key or model is rejected
+- A pull request with no diff reported "AI review posted" and set no output variables. It now says nothing was reviewed and sets `ReviewVerdict` to `needs-work` and `ReviewComplete` to `false`
+- False validation warnings: variables such as `Build.SourceVersion` taken for missing files, and prose between two code snippets counted as a long quote
+- The test pipeline started itself again through the pull request it opens, and left its branch behind when no pull request was created
+
 ## [1.2.0] — 2026-12-21
 
 ### Changed

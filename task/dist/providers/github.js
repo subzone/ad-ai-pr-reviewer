@@ -73,6 +73,11 @@ class GitHubProvider {
         });
         return data;
     }
+    async getTitle(options) {
+        const { owner, repo } = this.parseRepo(options.repository);
+        const { data } = await this.client.pulls.get({ owner, repo, pull_number: options.prNumber });
+        return data.title;
+    }
     async postReviewComments(options) {
         const { owner, repo } = this.parseRepo(options.repository);
         if (options.comments.length === 0) {

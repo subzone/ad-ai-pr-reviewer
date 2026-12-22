@@ -776,6 +776,8 @@ async function reviewPerFile(
     batches.push(selected.slice(i, i + BATCH_SIZE));
   }
 
+  let callErrors = 0;
+
   for (let batchIdx = 0; batchIdx < batches.length; batchIdx++) {
     const batch = batches[batchIdx];
     console.log(`\n📦 Batch ${batchIdx + 1}/${batches.length}: Processing ${batch.length} file(s)...`);
@@ -787,22 +789,39 @@ async function reviewPerFile(
     // Process batch in parallel
     const batchResults = await Promise.all(
       batch.map(async (analysis) => {
-        if (useSkills) {
-          return await reviewFileWithSkills(client, options, analysis);
-        } else {
-          const { findings, structuredFindings, reasoning, usage, failed } = await reviewSingleFile(
-            client,
-            options,
-            analysis.file,
-            analysis.diff
-          );
+        try {
+          if (useSkills) {
+            return await reviewFileWithSkills(client, options, analysis);
+          } else {
+            const { findings, structuredFindings, reasoning, usage, failed } = await reviewSingleFile(
+              client,
+              options,
+              analysis.file,
+              analysis.diff
+            );
+            return {
+              file: analysis.file,
+              findings,
+              structuredFindings,
+              reasoning,
+              usage,
+              failed,
+              skillResults: [],
+            };
+          }
+        } catch (err) {
+          // One bad file should not lose the rest. A bad key or model fails every
+          // file, and then the task must fail too.
+          const status = (err as { status?: number }).status;
+          if (status === 401 || status === 403 || status === 404 || ++callErrors === selected.length) throw err;
+          console.log(`##[warning]AI call failed for ${analysis.file}: ${(err as Error).message}`);
           return {
             file: analysis.file,
-            findings,
-            structuredFindings,
-            reasoning,
-            usage,
-            failed,
+            findings: '_The AI call failed, so this file was not reviewed._',
+            structuredFindings: [],
+            reasoning: [],
+            usage: null,
+            failed: true,
             skillResults: [],
           };
         }
@@ -968,8 +987,9 @@ SEVERITY GUIDELINES:
 - critical: Security vulnerabilities, data loss, crashes
 - high: Bugs that affect functionality
 - medium: Performance issues, poor error handling
-- low: Code quality, minor inefficiencies
-- info: Things that need verification outside the visible diff`;
+- low: Code quality, minor inefficiencies, optional hardening
+- info: Things that need verification outside the visible diff
+- If you find no defect, vulnerability or real cost in the code as written, the finding is low or info, never higher`;
 
   const userPrompt = `## PR: ${options.prTitle}
 ${options.additionalContext ? `**Context:** ${options.additionalContext}` : ''}
@@ -1716,8 +1736,9 @@ Guidelines:
 - Group feedback by category (e.g., Bugs, Security, Performance, Style).
 - If the change is small or looks good, say so briefly — don't pad feedback.
 - Use markdown formatting in your response.
-- Only list real, concrete issues as bullet points, and start each one with its severity: [critical], [high], [medium] or [low].
-- critical: security holes, data loss, crashes. high: bugs that affect users. medium: performance or error handling. low: code quality.
+- Only list real, concrete issues as bullet points, and start each one with its severity: [critical], [high], [medium], [low] or [info].
+- critical: security holes, data loss, crashes. high: bugs that affect users. medium: performance or error handling that causes a problem. low: code quality, optional hardening. info: something to verify; not an issue.
+- If you find no defect, vulnerability or real cost in the code as written, the point is [low] or [info], never higher. Only [medium] or above makes the verdict Needs Work.
 - If a category has nothing to report, omit it entirely — do not write "No issues found" bullets.
 
 End your response with this exact block (choose one verdict, count only real issues):
@@ -1787,7 +1808,7 @@ function buildResult(
   // Add validation if diff is provided
   if (diff) {
     const metadata = extractDiffMetadata(diff);
-    const warnings = validateReview(reviewText, metadata);
+    const warnings = validateReview(reviewText, metadata, diff);
     
     if (warnings.length > 0) {
       result.validationWarnings = warnings;
@@ -1890,7 +1911,7 @@ function extractDiffMetadata(diff: string): DiffMetadata {
 /**
  * Validate AI review output to detect potential hallucinations
  */
-function validateReview(review: string, metadata: DiffMetadata): string[] {
+export function validateReview(review: string, metadata: Pick<DiffMetadata, 'files' | 'totalLines'>, diff: string): string[] {
   const warnings: string[] = [];
 
   // Check 1: Verify mentioned files exist in the diff
@@ -1898,7 +1919,7 @@ function validateReview(review: string, metadata: DiffMetadata): string[] {
   for (const file of mentionedFiles) {
     const fileExists = metadata.files.some(f => 
       f === file || f.endsWith('/' + file) || file.includes(f)
-    );
+    ) || diff.includes(file); // e.g. a variable such as Build.SourceVersion
     if (!fileExists) {
       warnings.push(`AI mentioned file "${file}" which is not in the diff`);
     }
@@ -1912,8 +1933,9 @@ function validateReview(review: string, metadata: DiffMetadata): string[] {
   }
 
   // Check 3: Check for references to code that seems too specific
-  const codeBlockPattern = /`([^`]{50,})`/g;
-  const longCodeRefs = Array.from(review.matchAll(codeBlockPattern));
+  // Pair the backticks first, or the prose between two short snippets counts as one
+  const longCodeRefs = Array.from(review.replace(/```[\s\S]*?```/g, '').matchAll(/`([^`\n]+)`/g))
+    .filter((m) => m[1].length >= 50);
   if (longCodeRefs.length > 3) {
     warnings.push(`AI quoted ${longCodeRefs.length} long code snippets - verify they match the actual diff`);
   }
