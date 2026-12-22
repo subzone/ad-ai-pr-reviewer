@@ -242,8 +242,22 @@ async function handleReviewPR(params: ReviewPRParams): Promise<void> {
     return;
   }
 
-  await runAiReview(params as AiReviewParams);
-  tl.setResult(tl.TaskResult.Succeeded, `AI review posted on PR #${prNumber}`);
+  // prTitle belongs to createPR; its default says nothing about the PR under review
+  const prTitle = await readTitle(params);
+  const posted = await runAiReview({ ...params, aiProviderConfig, prTitle });
+  tl.setResult(
+    tl.TaskResult.Succeeded,
+    posted ? `AI review posted on PR #${prNumber}` : `PR #${prNumber} has no diff, so nothing was reviewed`,
+  );
+}
+
+async function readTitle({ provider, repository, prNumber, prTitle }: ReviewPRParams): Promise<string> {
+  try {
+    return (await provider.getTitle({ repository, prNumber })) || prTitle;
+  } catch (err) {
+    console.log(`##[warning]Could not read the PR title: ${(err as Error).message}`);
+    return prTitle;
+  }
 }
 
 interface CommentPRParams {
@@ -290,7 +304,8 @@ interface AiReviewParams {
   repositoryPath: string;
 }
 
-async function runAiReview(params: AiReviewParams): Promise<void> {
+/** Returns false when there was no diff to review and nothing was posted. */
+async function runAiReview(params: AiReviewParams): Promise<boolean> {
   const {
     provider, repository, prNumber, prTitle, prDescription,
     aiProviderConfig, aiModel, aiReviewContext, aiMaxDiffLines, aiReviewMode, aiMaxFiles,
@@ -303,7 +318,12 @@ async function runAiReview(params: AiReviewParams): Promise<void> {
 
   if (!diff.trim()) {
     console.log('##[warning]No diff found for this PR. Skipping AI review.');
-    return;
+    // Later steps read these. Nothing was read, so it is not a pass.
+    tl.setVariable('ReviewVerdict', 'needs-work');
+    tl.setVariable('ReviewComplete', 'false');
+    tl.setVariable('ReviewTotalIssues', '0');
+    tl.setVariable('ReviewSummary', 'No diff found, so nothing was reviewed.');
+    return false;
   }
 
   const flags = [
@@ -402,6 +422,7 @@ async function runAiReview(params: AiReviewParams): Promise<void> {
   }
 
   console.log(`AI review complete — verdict: ${result.verdict}, issues: ${result.totalIssues}`);
+  return true;
 }
 
 // ── AI provider config builder ────────────────────────────────────────────────

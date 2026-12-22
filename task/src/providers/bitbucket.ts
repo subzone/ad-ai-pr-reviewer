@@ -268,6 +268,16 @@ export class BitbucketProvider implements Provider {
       : this.postCloudReviewComments(options);
   }
 
+  async getTitle(options: GetDiffOptions): Promise<string> {
+    const { workspace, slug } = this.parseRepo(options.repository);
+    const { data } = await this.client.get(
+      this.isServer
+        ? `/projects/${workspace}/repos/${slug}/pull-requests/${options.prNumber}`
+        : `/repositories/${workspace}/${slug}/pullrequests/${options.prNumber}`,
+    );
+    return data.title;
+  }
+
   async getDiff(options: GetDiffOptions): Promise<string> {
     return this.isServer ? this.getServerDiff(options) : this.getCloudDiff(options);
   }

@@ -64,6 +64,7 @@ export interface SkillReviewResult {
   skillName: string;
   findings: SkillFinding[];
   failed?: boolean;  // the call failed or its answer could not be read in full
+  error?: unknown;   // set only when the call itself failed
   reasoning?: string[];
   tokenUsage?: {
     inputTokens: number;
@@ -729,6 +730,7 @@ export async function executeSkill(
       skillName: skill.name,
       findings: [],
       failed: true,
+      error,
       executionTime: Date.now() - startTime,
       qualityMetrics: {
         totalFindings: 0,

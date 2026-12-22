@@ -121,6 +121,13 @@ export class GitLabProvider implements Provider {
     }
   }
 
+  async getTitle(options: GetDiffOptions): Promise<string> {
+    const { data } = await this.client.get(
+      `/projects/${this.encodeProject(options.repository)}/merge_requests/${options.prNumber}`,
+    );
+    return data.title;
+  }
+
   async getDiff(options: GetDiffOptions): Promise<string> {
     const projectId = this.encodeProject(options.repository);
 

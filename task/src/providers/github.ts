@@ -100,6 +100,12 @@ export class GitHubProvider implements Provider {
     return data as unknown as string;
   }
 
+  async getTitle(options: GetDiffOptions): Promise<string> {
+    const { owner, repo } = this.parseRepo(options.repository);
+    const { data } = await this.client.pulls.get({ owner, repo, pull_number: options.prNumber });
+    return data.title;
+  }
+
   async postReviewComments(options: PostReviewCommentsOptions): Promise<void> {
     const { owner, repo } = this.parseRepo(options.repository);
 

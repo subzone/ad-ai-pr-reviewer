@@ -85,6 +85,10 @@ class AzureReposProvider {
             }
         }
     }
+    async getTitle(options) {
+        const pr = await this.call('read the pull request', () => this.client.get(`${this.repoApi(options.repository)}/pullRequests/${options.prNumber}`));
+        return pr.title;
+    }
     async getDiff(options) {
         const prApi = `${this.repoApi(options.repository)}/pullRequests/${options.prNumber}`;
         const iterations = await this.call('read the pull request', () => this.client.get(`${prApi}/iterations`));

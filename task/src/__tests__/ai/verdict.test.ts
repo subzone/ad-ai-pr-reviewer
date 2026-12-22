@@ -1,6 +1,6 @@
 import * as http from 'http';
 import { AddressInfo } from 'net';
-import { reviewPullRequest, ReviewOptions } from '../../ai/reviewer';
+import { reviewPullRequest, ReviewOptions, validateReview } from '../../ai/reviewer';
 import { assessFindings, assessText, stripVerdict, toSeverity } from '../../ai/verdict';
 
 const f = (severity: any, category: any = 'bug') => ({ severity, category });
@@ -101,6 +101,23 @@ describe('reviewPullRequest verdict', () => {
     expect(r.fullComment).not.toContain('`a.ts`,');
   });
 
+  it('reviews the other files when one AI call fails', async () => {
+    review = ({ user }) => (user.includes('b.ts') ? { status: 400 } : { text: json(high) });
+    const r = await run({ diff: change('a.ts') + change('b.ts') });
+    expect(r).toMatchObject({ verdict: 'needs-work', totalIssues: 1, complete: false });
+    expect(r.fullComment).toContain('check by hand: `b.ts`');
+  });
+
+  it('fails when every AI call fails', async () => {
+    review = () => ({ status: 400 });
+    await expect(run({ diff: change('a.ts') + change('b.ts') })).rejects.toMatchObject({ status: 400 });
+  });
+
+  it.each([401, 403, 404])('fails on HTTP %s even if another file was read', async (status) => {
+    review = ({ user }) => (user.includes('b.ts') ? { status } : { text: json() });
+    await expect(run({ diff: change('a.ts') + change('b.ts') })).rejects.toMatchObject({ status });
+  });
+
   it('keeps findings from a cut-off answer and says it is incomplete', async () => {
     review = () => ({ text: json(high, high).slice(0, -40), stop: 'max_tokens' });
     expect(await run({})).toMatchObject({ verdict: 'needs-work', totalIssues: 1, complete: false });
@@ -110,6 +127,28 @@ describe('reviewPullRequest verdict', () => {
     review = ({ system }) => (system.includes('security engineer') ? { status: 400 } : { text: json() });
     expect(await run({ enableSkills: true, skills: ['security', 'performance'], skillAutoDetect: false }))
       .toMatchObject({ verdict: 'needs-work', complete: false });
+  });
+
+  describe('with skills', () => {
+    const skills = { enableSkills: true, skills: ['security', 'performance'], skillAutoDetect: false };
+    const two = { ...skills, diff: change('a.ts') + change('b.ts') };
+
+    it('fails when every skill call fails', async () => {
+      review = () => ({ status: 400 });
+      await expect(run(two)).rejects.toMatchObject({ status: 400 });
+    });
+
+    it.each([401, 403, 404])('fails when one skill call gets HTTP %s', async (status) => {
+      review = ({ system }) => (system.includes('security engineer') ? { status } : { text: json() });
+      await expect(run(skills)).rejects.toMatchObject({ status });
+    });
+
+    it('keeps the other files when all skills fail on one', async () => {
+      review = ({ user }) => (user.includes('b.ts') ? { status: 400 } : { text: json() });
+      const r = await run(two);
+      expect(r).toMatchObject({ verdict: 'needs-work', complete: false });
+      expect(r.fullComment).toContain('check by hand: `b.ts`');
+    });
   });
 
   it('reports files it left out or read in part, but not lock files', async () => {
@@ -125,5 +164,21 @@ describe('reviewPullRequest verdict', () => {
     review = () => ({ text: 'Fine.\n- [high] Data loss\n**Review Verdict:** LGTM\n**Issues Found:** 0' });
     const r = await run({ reviewMode: 'standard', diff: change('a.ts', 600) });
     expect(r).toMatchObject({ verdict: 'needs-work', totalIssues: 1, complete: false });
+  });
+});
+
+describe('validateReview', () => {
+  const diff = 'diff --git a/ci.yml b/ci.yml\n+SHA="$(Build.SourceVersion)"\n';
+  const check = (review: string) => validateReview(review, { files: ['ci.yml'], totalLines: 2 }, diff);
+
+  it('accepts a dotted name that is in the diff, and still reports an unknown file', () => {
+    expect(check('`Build.SourceVersion` may be empty')).toEqual([]);
+    expect(check('See `src/ghost.ts`')).toEqual(['AI mentioned file "src/ghost.ts" which is not in the diff']);
+  });
+
+  it('counts long snippets, not the prose between short ones', () => {
+    const prose = ' and then a good deal of ordinary explanation follows here before ';
+    expect(check(Array(6).fill('`a`').join(prose))).toEqual([]);
+    expect(check(Array(4).fill('`' + 'x'.repeat(60) + '`').join(' '))).toHaveLength(1);
   });
 });

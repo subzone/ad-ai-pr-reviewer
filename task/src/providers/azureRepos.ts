@@ -112,6 +112,13 @@ export class AzureReposProvider implements Provider {
     }
   }
 
+  async getTitle(options: GetDiffOptions): Promise<string> {
+    const pr = await this.call('read the pull request', () =>
+      this.client.get(`${this.repoApi(options.repository)}/pullRequests/${options.prNumber}`),
+    );
+    return pr.title;
+  }
+
   async getDiff(options: GetDiffOptions): Promise<string> {
     const prApi = `${this.repoApi(options.repository)}/pullRequests/${options.prNumber}`;
 
